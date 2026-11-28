@@ -1,5 +1,15 @@
 # openhaiku
 
-Polish haiku generator for the family. Iterative project driven by `skills/iterate.md`.
+Haiku generator in the style of **Hitch Haiku** (ICEC 2008, Hitch & Morin).
+
+**Language of generated haiku: JAPANESE** (kana + kanji), exactly as in Hitch Haiku.
+Not Polish — the Polish module `openhaiku/syllables.py` is a test/demo counter for
+Polish text only; the metric unit for Japanese output is the **mora** (`mora.py`, to come).
+
+Iterative project driven by `skills/iterate.md` (one improvement per hour).
 
 ## Iteration log
+
+- 2026-11-28 13:05 UTC | iteracja 1 | Polish syllable counter, iterate skill, README; pushed to main | counter OK on sample words
+- 2026-11-28 13:18 UTC | iteracja 1b | Corrected the goal: generator outputs **Japanese** haiku (Hitch Haiku), not Polish; skill now specifies a mora counter (`mora.py`) and a Japanese kana corpus with kigo/kireji, roadmap renumbered | no code change yet, tests unaffected
+- 2026-11-28 13:2x UTC | iteracja 2 | licznik sylab: hiatus (i-de-a, kwi-no-a), i miekkoszace = wlasna sylaba (mi-ly); pelny zestaw testow tests/test_syllables.py (28 slow) przechodzi
