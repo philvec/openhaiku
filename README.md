@@ -13,3 +13,4 @@ Iterative project driven by `skills/iterate.md` (one improvement per hour).
 - 2026-11-28 13:05 UTC | iteracja 1 | Polish syllable counter, iterate skill, README; pushed to main | counter OK on sample words
 - 2026-11-28 13:18 UTC | iteracja 1b | Corrected the goal: generator outputs **Japanese** haiku (Hitch Haiku), not Polish; skill now specifies a mora counter (`mora.py`) and a Japanese kana corpus with kigo/kireji, roadmap renumbered | no code change yet, tests unaffected
 - 2026-11-28 13:2x UTC | iteracja 2 | licznik sylab: hiatus (i-de-a, kwi-no-a), i miekkoszace = wlasna sylaba (mi-ly); pelny zestaw testow tests/test_syllables.py (28 slow) przechodzi
+- 2026-11-28 14:05 UTC | iteracja 3 | `openhaiku/mora.py` — licznik mor japonskich (yon, sokuon, mora nosowa, wydluenia, znaki powtorzenia; kanji/interpunkcja pomijane) + testy tests/test_mora.py w tym Basho 5-7-5 | wszystkie testy przechodza
