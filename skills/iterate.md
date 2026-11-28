@@ -47,14 +47,18 @@ Język wyjścia: JAPONSKI (kana + kanji), nigdy polski — patrz Hitch Haiku.
    (`signal/group.RG9oU3poS0s3bmpiLy9mU2tHelhRc2xhQVZrK2Zva01jVjdKbnFoeW83UT0=`):
    format: `openhaiku #N: <jedno zdanie o zmianach>`. Nic więcej.
 
-   **RAPORT TYLKO RAZ (twarda zasada):** ten krok wykonaj dokładnie raz na iterację.
-   - NIE używaj `defer_turn` do dokańczania iteracji (push, testy) i ponownego
-     raportowania — jeśli tura utnie się limitem tooli, DOKOŃCZ pracę w tej samej turze
-     albo nie raportuj wcale; najbliższa godzinowa iteracja i tak doniesie stan.
-   - Jeśli commit + push + weryfikacja `git ls-remote` już zakończyły się sukcesem we
-     wcześniejszej turze tej SAMEJ iteracji N — NIE wysyłaj drugiej wiadomości o #N.
-   - Przed wysłką sprawdź: czy numer #N nie został już zgłoszony na kanale w tej sesji?
-     Jeśli tak, wyślij tylko wiadomość o wyższym numerze (nowej iteracji) albo żadnej.
+   **RAPORT TYLKO RAZ (twarda zasada, potwierdzona plikiem — nie tylko w głowie):**
+   - Przed pracą sprawdź DONE: `cat .last_reported 2>/dev/null` (plik w katalogu repo).
+     Jeśli zawiera numer iteracji N, to #N jest już zgłoszone i NIE wolno wysyłać
+     żadnej wiadomości o #N.
+   - Wysyłając raport jako JEDYNE narzędzie w turze, ZARAZ POTEM (następne wywołanie
+     w tej samej turze) zapis DONE: `echo N > .last_reported` i dopisz linię do README.
+   - **BEZWZGLĘDNY ZAKAZ `defer_turn` w tym workflow.** Nie planuj dokańczania iteracji
+     ani raportów follow-up. Jeśli tura utnie się limitem tooli przed wysyłką — nie
+     wysyłaj nic; kolejna godzinowa iteracja doniesie stan. (Podwójne raporty #6 i #7
+     wzięły się dokładnie z takich doki.)
+   - Równoległe tury tej samej iteracji (np. wznowiona po ucięciu): jeśli druga tura
+     widzi plik DONE dla N, kończy bez żadnego `send_message`.
 
 ## Kolejność roadmapy (kolejne iteracje)
 
