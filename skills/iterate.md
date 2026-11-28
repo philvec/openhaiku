@@ -47,6 +47,15 @@ Język wyjścia: JAPONSKI (kana + kanji), nigdy polski — patrz Hitch Haiku.
    (`signal/group.RG9oU3poS0s3bmpiLy9mU2tHelhRc2xhQVZrK2Zva01jVjdKbnFoeW83UT0=`):
    format: `openhaiku #N: <jedno zdanie o zmianach>`. Nic więcej.
 
+   **RAPORT TYLKO RAZ (twarda zasada):** ten krok wykonaj dokładnie raz na iterację.
+   - NIE używaj `defer_turn` do dokańczania iteracji (push, testy) i ponownego
+     raportowania — jeśli tura utnie się limitem tooli, DOKOŃCZ pracę w tej samej turze
+     albo nie raportuj wcale; najbliższa godzinowa iteracja i tak doniesie stan.
+   - Jeśli commit + push + weryfikacja `git ls-remote` już zakończyły się sukcesem we
+     wcześniejszej turze tej SAMEJ iteracji N — NIE wysyłaj drugiej wiadomości o #N.
+   - Przed wysłką sprawdź: czy numer #N nie został już zgłoszony na kanale w tej sesji?
+     Jeśli tak, wyślij tylko wiadomość o wyższym numerze (nowej iteracji) albo żadnej.
+
 ## Kolejność roadmapy (kolejne iteracje)
 
 1. Push obecnego stanu (syllables.py + testy) — iteracja 0/1.
