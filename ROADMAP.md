@@ -12,5 +12,5 @@ Pick the first unchecked item at every hourly iteration (`skills/iterate.md`).
 | 5 | Kireji cutting point in generation: place a cut word/punctuation after line 1 or 2 (a haiku needs a *kire*, not just 5-7-5) | quality gap vs. tradition | next |
 | 6 | Semantic themes beyond season (silence, transience, city, childhood): pools + theme param in `generate()` | richer prompts than season alone | next |
 | 7 | Output format: vertical Japanese layout option; romaji transliteration alongside kana | presentation parity with printed haiku | next |
-| 8 | Metrics module: syllable-drift rate of generated poems, kigo coverage per season, repetition rate across runs | quality tracking between iterations | next |
+| 8 | Metrics module: syllable-drift rate of generated poems, kigo coverage per season, repetition rate across runs | quality tracking between iterations | part done (#8: pattern_ok, repetition_penalty, concrete_share in `quality_report()`) |
 | 9 | Tests for the EN stub fallback (it must not apply Polish suffix rules to English words) | prevent a silent regression when EN lands | done (#6) |
