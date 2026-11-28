@@ -23,18 +23,18 @@ KIGO = [
     # spring
     ("はるのあめ", "spring", "s5"),        # haru no ame — spring rain
     ("はなのちる", "spring", "s5"),        # hana no chiru — flowers falling
-    ("うぐいすのなく", "spring", "m7"),    # uguisu no naku — bush warbler calls
+    ("うぐいすのなく", "spring", "m7"),    # uguisu no naku — bush warbler calls (8)
     ("はながちるころ", "spring", "m7"),    # hana ga chiru koro — when flowers fall (7)
     # summer
     ("なつのよる", "summer", "s5"),        # natsu no yoru — summer night
-    ("せみのこえ", "summer", "s5"),         # semi no koe — cicada voice
+    ("せみのこえ", "summer", "s5"),        # semi no koe — cicada voice (5)
     ("ゆうだちのあめ", "summer", "m7"),   # yūdachi no ame — summer shower (7)
-    ("ほたるのひかり", "summer", "m7"),    # hotaru no hikari — firefly light
-    ("いけのみず", "summer", "s5"),        # ike no mizu — pond water
+    ("ほたるのひかり", "summer", "m7"),    # hotaru no hikari — firefly light (7)
+    ("いけのみず", "summer", "s5"),        # ike no mizu — pond water (5)
     # autumn
-    ("あきのつゆ", "autumn", "s5"),        # aki no tsuyu — autumn dew
+    ("あきのつゆ", "autumn", "s5"),        # aki no tsuyu — autumn dew (5)
     ("つきをみあげる", "autumn", "m7"),   # tsuki o miageru — gazing at the moon (7)
-    ("かぜのこえ", "autumn", "s5"),         # kaze no koe — voice of wind
+    ("かぜのこえ", "autumn", "s5"),        # kaze no koe — voice of wind (5)
     ("もみじのいろは", "autumn", "m7"),    # momiji no iro wa — maple colour (topic, 7)
     ("こおろぎのこえ", "autumn", "m7"),    # kōrogi no koe — cricket's voice (7)
     # winter

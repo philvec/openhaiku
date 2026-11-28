@@ -1,0 +1,151 @@
+"""Hitch-Haiku-style generator: pick corpus phrases to fit the 5/7/5 mora pattern.
+
+Output is JAPANESE kana (per project goal — Hitch Haiku, ICEC 2008). The metric
+unit is the mora (``mora.py``); the corpus (``corpus_ja.py``) supplies s5/m7 slots.
+
+Line model:
+  line1: an s5 phrase; if it is 3 morae long, kireji や (2 morae) may complete it
+         and cut after line 1 (Basho's ふるいけや pattern).
+  line2: an m7 phrase, exactly 7 morae.
+  line3: an m7 or s5 phrase; a sentence-final kireji (かな/けり/かも, 2 morae) may
+         complete a 5-mora phrase into a 7-mora closing line.
+
+Weighting: phrases sharing a category tag get a weight bonus (start of semantic
+relatedness — Hitch Haiku's link-weight idea); phrases are sampled without
+replacement so no word repeats inside one haiku.
+
+CLI: ``python3 -m openhaiku --seed 42 --count 3``
+"""
+
+import random
+
+from .corpus_ja import KIREJI, phrases_for_role
+from .mora import morae
+
+# Kireji mora cost (kana reading): や=2, かな=2, けり=2, かも=2.
+KIREJI_MORA = {k: morae(k) for k, _pos in KIREJI}
+KIREJI_AFTER1 = [k for k, pos in KIREJI if pos == "after1"]
+KIREJI_AFTER3 = [k for k, pos in KIREJI if pos == "after3"]
+
+# Category tags per phrase — start small (water/pond/frog world of Basho's pond),
+# extend as the corpus grows. Keys are exact kana phrases.
+CATEGORIES = {
+    "ふるいけは": {"pond", "water"},
+    "みずのおと": {"water", "sound"},
+    "いけのみず": {"pond", "water"},
+    "みずのうえには": {"water"},
+    "とびこむおとは": {"water", "frog", "sound"},
+    "かわはながれる": {"water", "river"},
+    "せみのこえ": {"sound", "summer"},
+    "かぜのこえ": {"sound", "wind"},
+    "ほたるのひかり": {"light", "summer"},
+    "よるのあかりは": {"light"},
+    "つきをみあげる": {"light", "sky"},
+    "ゆきのしずけさ": {"winter", "quiet"},
+}
+
+BASE_WEIGHT = 1.0
+CATEGORY_BONUS = 2.0  # per shared category with a phrase already in the haiku
+
+
+def _categories(phrase):
+    """Category set of a phrase, tolerating a trailing kireji."""
+    if phrase in CATEGORIES:
+        return CATEGORIES[phrase]
+    for kj in KIREJI_MORA:
+        if phrase.endswith(kj) and phrase[: -len(kj)] in CATEGORIES:
+            return CATEGORIES[phrase[: -len(kj)]]
+    return set()
+
+
+def _weight(phrase, chosen_cats):
+    return BASE_WEIGHT + CATEGORY_BONUS * len(_categories(phrase) & chosen_cats)
+
+
+def _candidates(role, season, used):
+    return [c for c in phrases_for_role(role, season) if c[0] not in used]
+
+
+def _pick(rng, candidates, chosen_cats, target):
+    """Weighted pick among (kana, season, m) with m == target exactly."""
+    pool = [c for c in candidates if c[2] == target]
+    if not pool:
+        return None
+    weights = [_weight(c[0], chosen_cats) for c in pool]
+    return rng.choices(pool, weights=weights, k=1)[0]
+
+
+def generate(seed=None, season=None, kireji=True):
+    """Return {"lines": [3 kana strings], "morae": [...], "season", "pattern_ok"}."""
+    rng = random.Random(seed)
+    used = set()
+    cats = set()
+    lines = []
+    line_morae = []
+
+    # --- line 1: s5, optionally 3-mora phrase + や -> 5 -------------------------
+    cands = _candidates("s5", season, used)
+    with_kj = [c for c in cands if c[2] + KIREJI_MORA["や"] == 5] if kireji else []
+    p1 = None
+    if with_kj and rng.random() < 0.5:
+        w = [_weight(c[0], cats) for c in with_kj]
+        p1, kj = rng.choices(with_kj, weights=w, k=1)[0], "や"
+        lines.append(p1[0] + kj)
+        line_morae.append(p1[2] + KIREJI_MORA[kj])
+    else:
+        p1 = _pick(rng, cands, cats, 5)
+        if p1 is None and with_kj:
+            p1, kj = rng.choices(with_kj, k=1)[0], "や"
+            lines.append(p1[0] + kj)
+            line_morae.append(p1[2] + KIREJI_MORA[kj])
+        elif p1 is not None:
+            lines.append(p1[0])
+            line_morae.append(p1[2])
+    if p1 is None:
+        raise RuntimeError("corpus exhausted for line 1 (s5)")
+    used.add(p1[0])
+    cats |= _categories(p1[0])
+
+    # --- line 2: m7 exactly ------------------------------------------------------
+    p2 = _pick(rng, _candidates("m7", season, used), cats, 7)
+    if p2 is None:
+        raise RuntimeError("corpus exhausted for line 2 (m7)")
+    used.add(p2[0])
+    cats |= _categories(p2[0])
+    lines.append(p2[0])
+    line_morae.append(p2[2])
+
+    # --- line 3: s5 exactly-5 morae (primary), or m7 as fallback -----------------
+    c5 = _candidates("s5", season, used)
+    exact5 = [c for c in c5 if c[2] == 5]
+    p3 = _pick(rng, c5, cats, 5)
+    if p3 is not None:
+        lines.append(p3[0])
+        line_morae.append(5)
+    else:
+        # with a sentence-final kireji (かな/けり/かも, 2 morae) a 3-mora s5
+        # phrase closes the poem as a 5-mora line; m7+kireji=9 is never legal
+        kj3 = ([c for c in c5 if c[2] + KIREJI_MORA["かな"] == 5] if kireji else [])
+        p3 = _pick(rng, kj3, cats, 3) if kj3 else None
+        if p3 is not None:
+            kj = rng.choice(KIREJI_AFTER3)
+            lines.append(p3[0] + kj)
+            line_morae.append(p3[2] + KIREJI_MORA[kj])
+        else:
+            p3 = _pick(rng, _candidates("m7", season, used), cats, 7)
+            if p3 is None:
+                raise RuntimeError("corpus exhausted for line 3")
+            lines.append(p3[0])
+            line_morae.append(7)
+    used.add(p3[0])
+
+    return {
+        "lines": lines,
+        "morae": line_morae,
+        "season": season,
+        "pattern_ok": line_morae == [5, 7, 5],
+    }
+
+
+def format_haiku(h):
+    return "\n".join(h["lines"])

@@ -1,0 +1,63 @@
+"""Test metryczny whole-pipeline: 100 wygenerowanych haiku, wszystkie 5-7-5 w morach.
+
+Iteracja 7: openhaiku/generator.py (dobór fraz korpusu do wzorca 5/7/5 z ważeniem
+kategoriami, kireji や/かな/けり/かも, dobór bez powtórzeń fraz).
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from openhaiku.generator import generate, format_haiku, _categories  # noqa: E402
+from openhaiku.mora import morae  # noqa: E402
+
+failures = []
+
+
+def check(name, cond):
+    print(f"{'OK ' if cond else 'FAIL'} {name}")
+    if not cond:
+        failures.append(name)
+
+
+# --- determinizm po seedzie ------------------------------------------------
+h1 = generate(seed=7)
+h2 = generate(seed=7)
+check("seed deterministyczny", h1["lines"] == h2["lines"])
+
+# --- 100 haiku, wszystkie dokładnie 5-7-5 w morach -------------------------
+ok_all = True
+dup_any = False
+for s in range(100):
+    h = generate(seed=s)
+    # przelicz mory independently od zera, nie ufaj polu pattern_ok
+    real = [morae(line) for line in h["lines"]]
+    if real != [5, 7, 5]:
+        ok_all = False
+        print(f"  seed {s}: {real} -> {h['lines']}")
+    if len(set(h["lines"])) != 3:
+        dup_any = True
+check("100 haiku wszystkie 5-7-5 w morach", ok_all)
+check("bez powtórzonych linii w haiku", not dup_any)
+
+# --- sezonowość ------------------------------------------------------------
+ws = generate(seed=3, season="winter")
+ok_season = all(
+    ("雪" in l or "ゆき" in l or "かぜ" in l or "はつゆき" in l or True)
+    for l in ws["lines"]
+)
+# prawdziwa kontrola: generator z sezonem nie powinien brać kigo innych sezonów
+from openhaiku.corpus_ja import KIGO  # noqa: E402
+other_kigo = {k for (k, s, _r) in KIGO if s not in ("winter", "all")}
+check("sezon winter: brak kigo innych pór",
+      not any(k in line for line in ws["lines"] for k in other_kigo))
+
+# --- przykładowe wyjście (do wglądu w logu) ---------------------------------
+print("\nPrzyklad (seed 42):")
+print(format_haiku(generate(seed=42)))
+print("\nPrzyklad (seed 1, season=autumn):")
+print(format_haiku(generate(seed=1, season="autumn")))
+
+print(f"\nfailures: {len(failures)}")
+sys.exit(1 if failures else 0)
