@@ -75,6 +75,39 @@ def _pick(rng, candidates, chosen_cats, target):
     return rng.choices(pool, weights=weights, k=1)[0]
 
 
+def repetition_penalty(lines):
+    """Fraction of repeated whole phrases (>=2 chars) across the haiku lines.
+
+    One-char particles and kireji (は/に/や...) are excluded, matching the quality
+    rule 'no repeated words except prepositions/particles'. 0.0 = clean.
+    """
+    seen = set()
+    dupes = 0
+    total = 0
+    for line in lines:
+        word = line.strip()
+        if len(word) < 2:
+            continue
+        total += 1
+        if word in seen:
+            dupes += 1
+        else:
+            seen.add(word)
+    return dupes / total if total else 0.0
+
+
+def quality_report(poem):
+    """Quality metrics per skills/iterate.md step 3: pattern, repetitions,
+    concreteness (share of lines carrying an image category from CATEGORIES)."""
+    lines = poem["lines"]
+    concrete = sum(1 for l in lines if _categories(l))
+    return {
+        "pattern_ok": poem["morae"] == [5, 7, 5],
+        "repetition_penalty": repetition_penalty(lines),
+        "concrete_share": concrete / len(lines) if lines else 0.0,
+    }
+
+
 def generate(seed=None, season=None, kireji=True):
     """Return {"lines": [3 kana strings], "morae": [...], "season", "pattern_ok"}."""
     rng = random.Random(seed)

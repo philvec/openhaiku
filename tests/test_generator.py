@@ -53,6 +53,19 @@ other_kigo = {k for (k, s, _r) in KIGO if s not in ("winter", "all")}
 check("sezon winter: brak kigo innych pór",
       not any(k in line for line in ws["lines"] for k in other_kigo))
 
+# --- metryki jakosci (iteracja 8): pattern + powtorzenia na 100 haiku -------
+from openhaiku.generator import quality_report, repetition_penalty  # noqa: E402
+
+metrics_ok = True
+for s in range(1000, 1100):
+    r = quality_report(generate(seed=s))
+    if not (r["pattern_ok"] and r["repetition_penalty"] == 0.0):
+        metrics_ok = False
+        print(f"  seed {s}: {r}")
+check("quality_report: 100 haiku pattern_ok i repetition_penalty==0", metrics_ok)
+check("repetition_penalty wykrywa duplikat",
+      repetition_penalty(["みずのおと", "つきをみあげる", "みずのおと"]) > 0.0)
+
 # --- przykładowe wyjście (do wglądu w logu) ---------------------------------
 print("\nPrzyklad (seed 42):")
 print(format_haiku(generate(seed=42)))

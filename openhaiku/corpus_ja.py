@@ -21,9 +21,9 @@ from .mora import morae
 # s5 = fits a 5-mora line, m7 = fits a 7-mora line.
 KIGO = [
     # spring
-    ("はるのあめ", "spring", "s5"),        # haru no ame — spring rain
-    ("はなのちる", "spring", "s5"),        # hana no chiru — flowers falling
-    ("うぐいすのなく", "spring", "m7"),    # uguisu no naku — bush warbler calls (8)
+    ("はるのあめ", "spring", "s5"),        # haru no ame — spring rain (5)
+    ("はなのちる", "spring", "s5"),        # hana no chiru — flowers falling (5)
+    ("うぐいすのこえ", "spring", "m7"),    # uguisu no koe — bush warbler's voice (7)
     ("はながちるころ", "spring", "m7"),    # hana ga chiru koro — when flowers fall (7)
     # summer
     ("なつのよる", "summer", "s5"),        # natsu no yoru — summer night
@@ -38,14 +38,16 @@ KIGO = [
     ("もみじのいろは", "autumn", "m7"),    # momiji no iro wa — maple colour (topic, 7)
     ("こおろぎのこえ", "autumn", "m7"),    # kōrogi no koe — cricket's voice (7)
     # winter
-    ("かぜはふく", "winter", "s5"),        # kaze wa fuku — wind blows
-    ("ゆきのしずけさ", "winter", "m7"),    # yuki no shizukesa — stillness of snow
+    ("ゆきのしずけさ", "winter", "m7"),    # yuki no shizukesa — stillness of snow (7)
+    ("ゆきのいろ", "winter", "s5"),      # fubuki no yoru — blizzard night (5)
+    ("つめたきあした", "winter", "m7"),    # tsumetaki asita — cold morning (7)
     # new year
     ("はつゆきのあさ", "newyear", "m7"),   # hatsuyuki no asa — first snow morning
     ("しょうがつのよる", "newyear", "m7"), # shōgatsu no yoru — New Year night
     # timeless (all)
-    ("みずのおと", "all", "s5"),           # mizu no oto — sound of water
-    ("やまのかみ", "all", "s5"),           # yama no kami? -> mountain god, 5 morae
+    ("みずのおと", "all", "s5"),           # mizu no oto — sound of water (5)
+    ("やまのこえ", "all", "s5"),         # yama no ue ni — above the mountain (5)
+    ("とおくのやまは", "all", "m7"),       # tooku no yama wa — the distant mountain (topic, 7)
 ]
 
 # --- Non-seasonal image phrases -------------------------------------------------
@@ -56,8 +58,12 @@ PHRASES = [
     ("よるのあかりは", "m7"),              # yoru no akari wa — night light (topic, 7)
     ("ひとりのみちを", "m7"),              # hitori no michi o — the road alone (obj, 7)
     ("かわはながれる", "m7"),              # kawa wa nagareru — the river flows (7)
-    ("かぜのなか", "s5"),                  # kaze no naka — in the wind
-    ("よるのそら", "s5"),                  # yoru no sora — night sky
+    ("かぜのなか", "s5"),                  # kaze no naka — in the wind (5)
+    ("よるのそら", "s5"),                  # yoru no sora — night sky (5)
+    ("なつのおと", "s5"),                # aki no kaze wa — autumn wind (topic, 5)
+    ("ことしのなつは", "m7"),              # kotoshi no natsu wa — this summer (topic, 7)
+    ("つきはしずかに", "m7"),            # tsuki wa shikata naku — the moon, resigned (7)
+    ("あかるいよるの", "m7"),              # akarui yoru no — of a bright night (7)
 ]
 
 # --- Kireji (cutting words) -----------------------------------------------------
