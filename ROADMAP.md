@@ -8,6 +8,7 @@ Pick the first unchecked item at every hourly iteration (`skills/iterate.md`).
 | 2 | `analyze.py`: line → syllables + class breakdown; CLI `openhaiku analyze "..."` | verification of any poem, incl. external ones | done (#2) |
 | 3 | English corpus: word pools with stress-based counts for 5/7/5 + fallback analyzer (no Polish suffix rules!) | the EN module is currently a stub — real generator needs material | done (#6, analyzer; corpus pools next) |
 | — | Japanese generator assembling corpus phrases into 5-7-5 mora lines (Hitch-style matching) | points at #4/#6 | done (#7) |
+| — | CLI `python3 -m openhaiku` z --seed/--count/--season (auto z daty) | wygodny dostęp do generatora | done (#10) |
 | 4 | Japanese corpus: kana kigo per season with mora counts, `kireji` set (や/かな/けり) | the JP module uses romaji only; proper haiku is written in kana | done (#4) |
 | 5 | Kireji cutting point in generation: place a cut word/punctuation after line 1 or 2 (a haiku needs a *kire*, not just 5-7-5) | quality gap vs. tradition | part done (#7: や po l.1, かな/けり/かも na końcu — nie gwarantowane w każdym haiku) |
 | 6 | Semantic themes beyond season (silence, transience, city, childhood): pools + theme param in `generate()` | richer prompts than season alone | next |
