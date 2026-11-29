@@ -18,7 +18,7 @@ def _m(lines):
 
 # Guaranteed-valid poems built from corpus pieces (verified by tests below).
 # GOOD deliberately contains NO kigo from the corpus; OTHER is a spring poem.
-GOOD = ["ふるいけや", "うみのうえには", "あきのかぜや"]    # 5/7/5, kire line 3
+GOOD = ["ふるいけや", "うみのうえに", "あきかぜや"]       # 5/7/5, kire line 3
 OTHER = ["あきかぜや", "うぐいすのこえ", "みずのおと"]     # 5/7/5, spring kigo via uguisu
 
 
@@ -29,13 +29,13 @@ def test_fixtures_are_valid():
 
 
 def test_pattern_fail():
-    assert check_pattern(["あか", "みずのうえには", "ことのおと"]) != []
+    assert check_pattern(["あか", "みずのうえには", "あきかぜや"]) != []
     assert check_pattern(GOOD[:2]) != []
     assert check_pattern(GOOD) == []
 
 
 def test_kana_check():
-    assert check_kana(["the old pond", "みずのうえには", "ことのおと"]) != []
+    assert check_kana(["the old pond", "みずのうえには", "あきかぜや"]) != []
     assert check_kana(GOOD) == []
     assert check_kana(["ふるいけ42や", "みずのうえには", "ゆきのいろ"]) != []
 
