@@ -13,11 +13,11 @@ Entry point: ``generate_llm(topic=..., season=...)`` -> dict with the chosen
 poem, its lines/morae, all candidates and their rule failures.
 """
 
-import json
 import re
 
 from . import llm
 from .generator import generate
+from .mora import KANA_RE
 from .rules import check
 
 CANDIDATE_TEMPLATE = """You write Japanese haiku in kana. A haiku is exactly three lines with 5, 7 and 5 morae (not syllables). Count morae: each kana is one mora; っ counts; ん counts; long vowels (う at end of お-row, ー) count. End line 1 with the cutting word や or end line 3 with かな, けり or かも.
@@ -46,12 +46,22 @@ def _season_line(season):
     return ""
 
 
+def _clean_line(line):
+    """Keep only kana (+ small kana, prolonged sound mark) from a raw line.
+
+    The model loves 、 and 。 which are not morae, and sometimes appends an
+    English explanation to the last line; both would fail stage 2 for every
+    candidate, so lines are normalised before the (deterministic) filter.
+    """
+    return "".join(KANA_RE.findall(line))
+
+
 def split_candidates(text):
     """Parse raw LLM output into groups of poem lines.
 
     Accepts numbered ("1.", "2)") or blank-line separated blocks; a candidate is
     any block that yields >= 3 non-empty lines (extra lines fail stage 2, not a
-    crash here).
+    crash here). Each line is kana-normalised via ``_clean_line``.
     """
     text = re.sub(r"^[ \t]*[-*·]+[ \t]*", "", text, flags=re.M)
     # split on numbering like "1." / "2)" at line start
@@ -63,7 +73,7 @@ def split_candidates(text):
         # keep blank lines inside the block: they separate individual poems
         cur = []
         for l in b.split("\n") + [""]:
-            l = l.strip()
+            l = _clean_line(l.strip())
             if l:
                 cur.append(l)
             elif len(cur) >= 3:

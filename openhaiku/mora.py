@@ -23,6 +23,12 @@ Deterministic, stdlib only.
 
 from __future__ import annotations
 
+import re
+
+# Every mora-bearing character (see _is_kana) plus the prolonged sound mark ー,
+# as a regex: ``KANA_RE.findall(line)`` strips punctuation, kanji and ASCII.
+KANA_RE = re.compile(r"[\u3041-\u3096\u30A1-\u30FAゝゞヽヾー]")
+
 # Small kana that fuse with the preceding mora (yōon / foreign combos).
 SMALL_FUSING = set("ゃゅょゎャュョヮ"
                    # katakana-only small vowels used in loanwords: ィェォ etc.
@@ -75,6 +81,8 @@ def _is_kana(ch: str) -> bool:
         or 0x30A1 <= o <= 0x30FA  # katakana
         or ch in "ゝゞヽヾ"       # iteration marks
     )
+
+
 
 
 def morae(text: str) -> int:

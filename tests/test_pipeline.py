@@ -112,7 +112,7 @@ def test_pipeline_with_fake_transport():
             return "1"
         # one good LLM candidate + one junk candidate
         return ("1.\nふるいけや\nみずのうえには\nゆきのいろ\n\n"
-                "2.\nthis is not japanese at all\nla la la\nhaha\n")
+                "2.\nこれはにほんごではありませんとてもながいいかい\nら\nははははははははははははは\n")
 
     orig = llm.complete
     try:
@@ -154,6 +154,34 @@ def test_pipeline_deterministic_with_seed():
     finally:
         llm.complete = orig
     assert a["lines"] == b["lines"]
+
+
+def test_chatml_wrap():
+    from openhaiku import llm
+    w = llm._chatml("hello")
+    assert w.startswith("<|im_start|>user\nhello")
+    assert "<|im_end|>" in w
+    assert llm._chatml(w) == w
+
+
+def test_clean_line_strips_punct_and_english():
+    from openhaiku.pipeline import _clean_line
+    assert _clean_line("ねこ、や。meow here") == "ねこや"
+    assert _clean_line("ふるいけや") == "ふるいけや"
+
+
+def test_split_candidates_kana_normalised():
+    raw = "1.\nふるいけや、\nかわずとびこむ。\nみずのおとかな\n"
+    c = split_candidates(raw)
+    assert c and c[0] == ["ふるいけや", "かわずとびこむ", "みずのおとかな"]
+
+
+def test_llm_punctuation_candidates_pass_filter():
+    raw = "1.\nしずけさや、\nこがねのしたに、\nあきのかぜ\n"
+    def t(prompt, **kw):
+        return raw if "haiku about" in prompt else "1"
+    r = generate_llm(topic="cisza", transport=t)
+    assert r["lines"] == ["しずけさや", "こがねのしたに", "あきのかぜ"]
 
 
 if __name__ == "__main__":
