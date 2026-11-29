@@ -71,6 +71,16 @@ PHRASES = [
     ("ひかりのなかへ", "m7"),              # hikari no naka e — into the light (7)
     ("みちのゆききは", "m7"),              # michi no yukiki wa — coming and going of the road (7)
     ("とおみちゆきて", "m7"),              # toori michi yukite — having gone along the road (7)
+    # iter 20: phrases for the semantic theme pools (ROADMAP #6); mora counts by tests
+    ("はかなきもの", "m7"),                # hakanaki mono — ephemeral thing (7)
+    ("ゆきどける", "s5"),                  # yukidokeru — the snow melts (5)
+    ("はなのなごり", "m7"),                # hana no nagori — the flowers' remains (7)
+    ("まちのなかの", "m7"),                # machi no naka no — in the middle of town (7)
+    ("よあけのみせ", "m7"),                # yoake no mise — shop at daybreak (7)
+    ("でんしゃのおと", "m7"),              # densha no oto — sound of a train (7)
+    ("こどものこえ", "m7"),                # kodomo no koe — child's voice (7)
+    ("わらうこども", "m7"),                # warau kodomo — laughing child (7)
+    ("あそびにでる", "s6"),                # asobi ni deru — off to play (6)
 ]
 
 # --- Optional topical tags ------------------------------------------------------
@@ -86,6 +96,12 @@ TOPICS = {
                "うぐいすのこえ", "こおろぎのこえ", "とびこむおとは"},
     "quiet":  {"ゆきのしずけさ", "うみぞしずかに", "つきはしずかに",
                "ふるいけは", "いけのみず"},
+    # iter 20: semantic theme pools (ROADMAP #6) — transience, city, childhood
+    "transience": {"はかなきもの", "ゆきどける", "はなのなごり", "はながちるころ",
+                   "つきはしずかに", "みちのゆききは"},
+    "city":  {"まちのなかの", "よあけのみせ", "でんしゃのおと", "よるのあかりは",
+              "ひとりのみちを"},
+    "childhood": {"こどものこえ", "わらうこども", "あそびにでる"},
 }
 
 # English synonyms -> corpus topic tag. Free-form --topic (ROADMAP #10: the
@@ -101,6 +117,16 @@ TOPIC_SYNONYMS = {
     "dźwięk": "sound", "dzwiek": "sound", "noise": "sound", "voice": "sound",
     "echo": "sound", "otok": "sound", "głos": "sound", "glos": "sound",
     "harp": "koto", "lyre": "koto", "cytra": "koto",
+    # iter 20: aliases for the new pools (ROADMAP #6)
+    "shizukesa": "quiet", "hakanasa": "transience", "ephemerality": "transience",
+    "efemerycznosc": "transience", "efemeryczność": "transience",
+    "przemijanie": "transience", "ulotnosc": "transience", "ulotność": "transience",
+    "transient": "transience", "fleeting": "transience", "mono no aware": "transience",
+    "machinaka": "city", "machi": "city", "miasto": "city", "town": "city",
+    "urban": "city", "metro": "city", "cityscape": "city", "dziedzica": "city",
+    "kodomo": "childhood", "dziecko": "childhood", "dzieci": "childhood",
+    "child": "childhood", "children": "childhood", "kids": "childhood",
+    "childhood": "childhood", "dziecinstwo": "childhood", "dzieciństwo": "childhood",
 }
 
 

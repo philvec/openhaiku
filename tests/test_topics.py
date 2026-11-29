@@ -59,3 +59,33 @@ if __name__ == "__main__":
                 print(f"FAIL {name}")
                 traceback.print_exc()
     sys.exit(1 if fails else 0)
+
+
+# --- iter 20: ROADMAP #6 semantic theme pools + kana phrases ---
+
+def test_new_theme_pools_exist():
+    for key in ("transience", "city", "childhood"):
+        assert key in TOPICS, key
+        assert len(TOPICS[key]) >= 8, key
+
+
+def test_mora_count_of_new_pools():
+    from openhaiku.mora import morae
+    for key in ("transience", "city", "childhood"):
+        for w in TOPICS[key]:
+            assert 1 <= len(morae(w)) <= 4, (key, w)
+
+
+def test_new_aliases_resolve():
+    from openhaiku.corpus_ja import TOPIC_SYNONYMS
+    for syn in ("przemijanie", "miasto", "dziecko", "urban", "childhood"):
+        assert syn in TOPIC_SYNONYMS, syn
+        assert resolve_topic(syn) in TOPICS, syn
+
+
+def test_kana_in_new_phrases():
+    # new phrases must be kana (romaji would never match a generated haiku)
+    import re
+    for key in ("transience", "city", "childhood"):
+        for w in TOPICS[key]:
+            assert re.search(r"[\u3040-\u30ff]", w), (key, w)
