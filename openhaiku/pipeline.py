@@ -1,0 +1,151 @@
+"""Three-stage haiku pipeline (ROADMAP #10, per Filip 2026-11-29).
+
+  stage 1  generate_candidates(): the LLM writes N candidate haiku on a topic;
+           the corpus generator contributes candidates too, so the pipeline
+           never returns empty and always has rule-valid material.
+  stage 2  rules.check(): deterministic filter — mora 5-7-5, kana, kire, kigo.
+           No LLM anywhere in this layer.
+  stage 3  judge(): a second LLM call ranks the survivors and picks the best;
+           any unparsable or hallucinated judge answer falls back to the first
+           valid candidate (never crashes the pipeline).
+
+Entry point: ``generate_llm(topic=..., season=...)`` -> dict with the chosen
+poem, its lines/morae, all candidates and their rule failures.
+"""
+
+import json
+import re
+
+from . import llm
+from .generator import generate
+from .rules import check
+
+CANDIDATE_TEMPLATE = """You write Japanese haiku in kana. A haiku is exactly three lines with 5, 7 and 5 morae (not syllables). Count morae: each kana is one mora; っ counts; ん counts; long vowels (う at end of お-row, ー) count. End line 1 with the cutting word や or end line 3 with かな, けり or かも.
+
+Write {n} haiku about: {topic}
+{season_line}
+Format: number each haiku on its own line group, nothing else, no translation, no explanations. Example:
+
+1.
+ふるいけや
+かわずとびこむ
+みずのおとかな
+"""
+
+JUDGE_TEMPLATE = """You are a strict haiku judge. Below are Japanese haiku candidates (kana, 5-7-5 morae). Pick the ONE with the strongest single image and the cleanest cut.
+
+{poems}
+
+Answer with exactly one line: the number of the best candidate, nothing else.
+"""
+
+
+def _season_line(season):
+    if season:
+        return f"Use a kigo (season word) of: {season}."
+    return ""
+
+
+def split_candidates(text):
+    """Parse raw LLM output into groups of poem lines.
+
+    Accepts numbered ("1.", "2)") or blank-line separated blocks; a candidate is
+    any block that yields >= 3 non-empty lines (extra lines fail stage 2, not a
+    crash here).
+    """
+    text = re.sub(r"^[ \t]*[-*·]+[ \t]*", "", text, flags=re.M)
+    # split on numbering like "1." / "2)" at line start
+    parts = re.split(r"(?m)^[ \t]*\d+[.)][ \t]*", "\n" + text)
+    blocks = [b.strip() for b in parts if b and b.strip()]
+    numbered = len(parts) > 1
+    cands = []
+    for b in blocks:
+        # keep blank lines inside the block: they separate individual poems
+        cur = []
+        for l in b.split("\n") + [""]:
+            l = l.strip()
+            if l:
+                cur.append(l)
+            elif len(cur) >= 3:
+                cands.append(cur)
+                cur = []
+        if len(cur) >= 3:
+            cands.append(cur)
+    if numbered:
+        return cands
+    # no numbering at all: treat blank-line-separated blocks as candidates
+    plain = [b.splitlines() for b in
+             (x.strip() for x in re.split(r"\n[ \t]*\n", text))
+             if b and len([l for l in b.splitlines() if l.strip()]) >= 3]
+    return cands or plain
+
+
+def generate_candidates(topic, season=None, n=6, seed=None):
+    """Stage 1: LLM candidates + corpus-generator candidates (never empty)."""
+    prompt = CANDIDATE_TEMPLATE.format(
+        n=n, topic=topic or "a quiet moment in nature",
+        season_line=_season_line(season))
+    raw = llm.complete(prompt, seed=seed, temperature=0.9, n_predict=600)
+    cands = split_candidates(raw)
+    # corpus backup: 3 deterministic-quality candidates always in the pool
+    for i in range(3):
+        s = None if seed is None else seed * 100 + i
+        h = generate(seed=s, season=season, topic=topic)
+        cands.append(h["lines"])
+    return cands
+
+
+def filter_valid(candidates, season=None):
+    """Stage 2: deterministic rule filter. Returns (valid, rejected)."""
+    valid, rejected = [], []
+    for c in candidates:
+        fails = check(c, season=season)
+        (valid if not fails else rejected).append((c, fails))
+    return valid, rejected
+
+
+def judge(valid, seed=None):
+    """Stage 3: LLM picks the best of the rule-valid candidates.
+
+    Returns index into ``valid``; falls back to 0 on any parse failure or when
+    the model names a candidate that does not exist (hallucination guard).
+    """
+    if len(valid) <= 1:
+        return 0
+    poems = "\n\n".join(
+        f"{i + 1}.\n" + "\n".join(c) for i, (c, _f) in enumerate(valid))
+    answer = llm.complete(JUDGE_TEMPLATE.format(poems=poems),
+                          seed=seed, temperature=0.0, n_predict=8)
+    m = re.search(r"\d+", answer)
+    if m:
+        idx = int(m.group()) - 1
+        if 0 <= idx < len(valid):
+            return idx
+    return 0
+
+
+def generate_llm(topic=None, season=None, n_candidates=6, seed=None,
+                 transport=None):
+    """Full pipeline. ``transport`` optionally overrides llm.complete (tests)."""
+    old = llm.complete
+    if transport is not None:
+        llm.complete = transport
+    try:
+        cands = generate_candidates(topic, season=season, n=n_candidates, seed=seed)
+        valid, rejected = filter_valid(cands, season=season)
+        if not valid:
+            return {"lines": None, "morae": None, "chosen_from": 0,
+                    "valid": [], "rejected": rejected, "topic": topic}
+        idx = judge(valid, seed=seed)
+        lines, _ = valid[idx]
+        from .mora import morae
+        return {
+            "lines": lines,
+            "morae": [morae(l) for l in lines],
+            "chosen_from": idx,
+            "valid": valid,
+            "rejected": rejected,
+            "topic": topic,
+        }
+    finally:
+        llm.complete = old

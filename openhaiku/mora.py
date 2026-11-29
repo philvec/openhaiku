@@ -28,6 +28,44 @@ SMALL_FUSING = set("ゃゅょゎャュョヮ"
                    # katakana-only small vowels used in loanwords: ィェォ etc.
                    "ぃぇぉゥォヰェ")
 
+# Map a full kana to its consonant base (row) for yōon fusion checks.
+_KANA_BASE: dict[str, str] = {}
+_ROWS = [
+    ("か", "き", "く", "け", "こ"),
+    ("が", "ぎ", "ぐ", "げ", "ご"),
+    ("さ", "し", "す", "せ", "そ"),
+    ("ざ", "じ", "ず", "ぜ", "ぞ"),
+    ("た", "ち", "つ", "て", "と"),
+    ("だ", "ぢ", "づ", "で", "ど"),
+    ("な", "に", "ぬ", "ね", "の"),
+    ("は", "ひ", "ふ", "へ", "ほ"),
+    ("ば", "び", "ぶ", "べ", "ぼ"),
+    ("ぱ", "ぴ", "ぷ", "ぺ", "ぽ"),
+    ("ま", "み", "む", "め", "も"),
+    ("や", "ゆ", "よ"),
+    ("ら", "り", "る", "れ", "ろ"),
+    ("わ",),
+]
+_ROWS_K = [
+    ("カ", "キ", "ク", "ケ", "コ"),
+    ("ガ", "ギ", "グ", "ゲ", "ゴ"),
+    ("サ", "シ", "ス", "セ", "ソ"),
+    ("ザ", "ジ", "ズ", "ゼ", "ゾ"),
+    ("タ", "チ", "ツ", "テ", "ト"),
+    ("ダ", "ヂ", "ヅ", "デ", "ド"),
+    ("ナ", "ニ", "ヌ", "ネ", "ノ"),
+    ("ハ", "ヒ", "フ", "ヘ", "ホ"),
+    ("バ", "ビ", "ブ", "ベ", "ボ"),
+    ("パ", "ピ", "プ", "ペ", "ポ"),
+    ("マ", "ミ", "ム", "メ", "モ"),
+    ("ヤ", "ユ", "ヨ"),
+    ("ラ", "リ", "ル", "レ", "ロ"),
+    ("ワ",),
+]
+for _row_t in _ROWS + _ROWS_K:
+    for _k in _row_t:
+        _KANA_BASE[_k] = _k
+
 # Mora-bearing characters: all hiragana + katakana (incl. small ones handled
 # above), minus the ones explicitly excluded below.
 def _is_kana(ch: str) -> bool:
@@ -42,25 +80,31 @@ def _is_kana(ch: str) -> bool:
 def morae(text: str) -> int:
     """Count morae in a kana string (kanji/punctuation ignored)."""
     n = 0
-    prev_was_long_vowel_katakana = False  # for chained ー handling we don't need it; each ️ is its own mora
+    prev_base = ""                      # the consonant of the previous full kana
     for ch in text:
         if ch == "っ" or ch == "ッ":
             n += 1                      # geminate = one mora
+            prev_base = ""
             continue
         if ch == "ん" or ch == "ン":
             n += 1
+            prev_base = ""
             continue
         if ch == "ー":                  # prolonged sound mark
             n += 1
+            prev_base = ""
             continue
         if _is_kana(ch):
-            if ch in SMALL_FUSING and n > 0:
-                # fuses with the previous mora; do not add — but only when it
-                # really follows a full kana (if text starts small, count it).
+            if ch in SMALL_FUSING and n > 0 and prev_base:
+                # yōon: small ゃゅょゎ fuses with a preceding full kana (one of
+                # the rows in _KANA_BASE) -> one mora, not two.
+                prev_base = ""
                 continue
             n += 1
+            prev_base = _KANA_BASE.get(ch, "")
             continue
         # anything else (kanji, punctuation, spaces, ASCII) is skipped
+        prev_base = ""
     return n
 
 
