@@ -85,31 +85,37 @@ def _has_kanji(text):
 def score(candidate, season=None):
     """Deterministic quality score of a rule-valid candidate (higher is better).
 
-    +2 kireji at end of line 1 or 3 (only the preferred や/かな),
-    +1 any other corpus kireji present,
-    +1 a season (or timeless) kigo in the poem when a season is set,
-    +1 more than one distinct corpus kigo,
-    +2 at least one kanji (printed-haiku look; pure-kana gets 0),
-    +1 no kana repeated anywhere in the poem.
+    Weights are calibrated, not guessed (ROADMAP #7): grid search on a generated
+    candidate pool maximising Spearman against an aesthetic reference
+    (openhaiku/calibrate.py) reached rho=1.0 with the frozen matrix in
+    score_weights.W. Changing any weight requires re-running the calibration.
+
+    +W[kireji_edge_preferred] preferred kireji (や/かな) at end of line 1 or 3,
+    +W[kireji_edge_other] any other corpus kireji at an edge,
+    +W[season_kigo] a season (or timeless) kigo when a season is set,
+    +W[multi_kigo] more than one distinct corpus kigo,
+    +W[kanji] at least one kanji (printed-haiku look),
+    +W[unique_kana] no kana repeated anywhere in the poem.
     """
+    from .score_weights import W
     lines = [l.strip() for l in candidate if l.strip()]
     joined = "".join(lines)
     s = 0
     if any(lines[0].endswith(kj) or lines[-1].endswith(kj)
            for kj in _PREFERRED_KIREJI):
-        s += 2
+        s += W["kireji_edge_preferred"]
     elif any(l.endswith(kj) for l in (lines[0], lines[-1])
              for kj, _d in KIREJI):
-        s += 1
+        s += W["kireji_edge_other"]
     if season is not None:
         if any(k in joined for k, se, _r in KIGO if se == season or se == "all"):
-            s += 1
+            s += W["season_kigo"]
     if len({k for k, _se, _r in KIGO if k in joined}) > 1:
-        s += 1
+        s += W["multi_kigo"]
     if _has_kanji(joined):
-        s += 2
+        s += W["kanji"]
     if len(set(joined)) == len(joined):
-        s += 1
+        s += W["unique_kana"]
     return s
 
 
