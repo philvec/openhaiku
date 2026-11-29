@@ -184,6 +184,41 @@ def test_llm_punctuation_candidates_pass_filter():
     assert r["lines"] == ["しずけさや", "こがねのしたに", "あきのかぜ"]
 
 
+def test_topic_for_prompt():
+    from openhaiku.pipeline import topic_for_prompt
+    # free-form semantic topic passes through verbatim
+    assert topic_for_prompt("the first snow over the city") == \
+        "the first snow over the city"
+    # recognised topic gets an English gloss appended, raw kept
+    assert topic_for_prompt("cisza") == "cisza (silence, stillness)"
+    assert topic_for_prompt("moonlight") == "moonlight (light)"
+    assert topic_for_prompt(None) is None
+
+
+def test_raw_topic_reaches_llm_prompt():
+    from openhaiku import llm
+    seen = []
+
+    def t(prompt, **kw):
+        seen.append(prompt)
+        return "1.\nしずけさや\nこがねのしたに\nあきのかぜかな\n" if "haiku about" in prompt else "1"
+    orig = llm.complete
+    try:
+        llm.complete = t
+        r = generate_llm(topic="the first snow over the city", transport=t)
+    finally:
+        llm.complete = orig
+    assert any('about: the first snow over the city' in p for p in seen)
+    # glossed topic also contains the raw string
+    seen.clear()
+    try:
+        llm.complete = t
+        generate_llm(topic="cisza", transport=t)
+    finally:
+        llm.complete = orig
+    assert any('about: cisza (silence, stillness)' in p for p in seen)
+
+
 if __name__ == "__main__":
     import traceback
     fails = 0

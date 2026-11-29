@@ -16,9 +16,37 @@ poem, its lines/morae, all candidates and their rule failures.
 import re
 
 from . import llm
+from .corpus_ja import resolve_topic
 from .generator import generate
 from .mora import KANA_RE
 from .rules import check
+
+# English hint for the LLM prompt, per canonical corpus topic tag. The raw
+# free-form topic (ROADMAP #10: "temat podawany semantycznie") always goes into
+# the prompt verbatim; when it also maps to a corpus tag we append the tag's
+# English meaning so both the LLM and the corpus backup share one subject.
+TOPIC_EN = {
+    "koto": "the sound of a koto (harp)",
+    "hikari": "light",
+    "michi": "a road or path",
+    "sound": "a sound",
+    "quiet": "silence, stillness",
+}
+
+
+def topic_for_prompt(topic):
+    """Prompt text for a free-form topic: raw verbatim, plus English gloss.
+
+    "cisza" -> 'cisza (silence, stillness)'; unknown/free-form topics
+    ("the first snow over the city") pass through unchanged.
+    """
+    if not topic:
+        return None
+    t = str(topic).strip()
+    key = resolve_topic(t)
+    if key and TOPIC_EN.get(key) and TOPIC_EN[key].lower() != t.lower():
+        return f"{t} ({TOPIC_EN[key]})"
+    return t
 
 CANDIDATE_TEMPLATE = """You write Japanese haiku in kana. A haiku is exactly three lines with 5, 7 and 5 morae (not syllables). Count morae: each kana is one mora; っ counts; ん counts; long vowels (う at end of お-row, ー) count. End line 1 with the cutting word や or end line 3 with かな, けり or かも.
 
@@ -93,7 +121,7 @@ def split_candidates(text):
 def generate_candidates(topic, season=None, n=6, seed=None):
     """Stage 1: LLM candidates + corpus-generator candidates (never empty)."""
     prompt = CANDIDATE_TEMPLATE.format(
-        n=n, topic=topic or "a quiet moment in nature",
+        n=n, topic=topic_for_prompt(topic) or "a quiet moment in nature",
         season_line=_season_line(season))
     raw = llm.complete(prompt, seed=seed, temperature=0.9, n_predict=600)
     cands = split_candidates(raw)
