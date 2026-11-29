@@ -162,9 +162,8 @@ def judge(valid, seed=None):
     return 0
 
 
-def generate_llm(topic=None, season=None, n_candidates=6, seed=None,
-                 transport=None):
-    """Full pipeline. ``transport`` optionally overrides llm.complete (tests)."""
+def _pick(topic, season, n_candidates, seed, transport):
+    """One pipeline run; returns (result_dict, lines_or_None)."""
     old = llm.complete
     if transport is not None:
         llm.complete = transport
@@ -172,18 +171,38 @@ def generate_llm(topic=None, season=None, n_candidates=6, seed=None,
         cands = generate_candidates(topic, season=season, n=n_candidates, seed=seed)
         valid, rejected = filter_valid(cands, season=season)
         if not valid:
-            return {"lines": None, "morae": None, "chosen_from": 0,
-                    "valid": [], "rejected": rejected, "topic": topic}
+            return ({"lines": None, "morae": None, "chosen_from": 0,
+                     "valid": [], "rejected": rejected, "topic": topic}, None)
         idx = judge(valid, seed=seed)
         lines, _ = valid[idx]
         from .mora import morae
-        return {
-            "lines": lines,
-            "morae": [morae(l) for l in lines],
-            "chosen_from": idx,
-            "valid": valid,
-            "rejected": rejected,
-            "topic": topic,
-        }
+        return ({"lines": lines,
+                 "morae": [morae(l) for l in lines],
+                 "chosen_from": idx,
+                 "valid": valid,
+                 "rejected": rejected,
+                 "topic": topic}, lines)
     finally:
         llm.complete = old
+
+
+def generate_llm(topic=None, season=None, n_candidates=6, seed=None,
+                 transport=None, tries=3):
+    """Full pipeline. ``transport`` optionally overrides llm.complete (tests).
+
+    If no candidate passes stage 2, the whole stage-1 generation is retried
+    with a fresh derived seed (up to ``tries`` attempts); per-attempt pools are
+    in ``attempts``, the final result carries the total number of tries.
+    """
+    attempts = []
+    result, lines = None, None
+    for t in range(max(1, tries)):
+        s = None if seed is None else (seed * 131 + t)
+        result, lines = _pick(topic, season, n_candidates, s, transport)
+        attempts.append({"attempt": t + 1, "lines": lines,
+                         "rejected": result["rejected"]})
+        if lines is not None:
+            break
+    result["tries"] = len(attempts)
+    result["attempts"] = attempts
+    return result

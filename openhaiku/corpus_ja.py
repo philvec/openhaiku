@@ -66,7 +66,7 @@ PHRASES = [
     ("あかるいよるの", "m7"),              # akarui yoru no — of a bright night (7)
     # extra image phrases (expand --topic coverage); mora counts verified by tests
     ("ことのおと", "s5"),                  # koto no oto — sound of a koto (5)
-    ("やまのうえに", "s5"),                # yama no ue ni — on the mountaintop (5)
+    ("やまのうえに", "s6"),                # yama no ue ni — on the mountaintop (6)
     ("うみぞしずかに", "m7"),              # umi zo shizuka ni — the sea, quietly (7)
     ("ひかりのなかへ", "m7"),              # hikari no naka e — into the light (7)
     ("みちのゆききは", "m7"),              # michi no yukiki wa — coming and going of the road (7)

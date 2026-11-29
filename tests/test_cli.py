@@ -59,5 +59,45 @@ for i, poem in enumerate(out4.split("\n\n")):
     ms = [morae(l) for l in poem.splitlines()]
     check(f"poem {i} is 5-7-5 ({ms})", ms == [5, 7, 5])
 
+# --- --llm flag uses the pipeline (monkeypatched via env-less subprocess not
+# possible here, so import main and patch the module attribute directly) ------
+from openhaiku import pipeline as _pl  # noqa: E402
+from openhaiku.__main__ import main as _main  # noqa: E402
+
+_orig_llm = _pl.generate_llm
+_calls = []
+
+
+def _fake(topic=None, season=None, seed=None, **kw):
+    _calls.append((topic, season, seed))
+    return {"lines": ["しずけさや", "こがねのしたに", "あきのかぜ"],
+            "morae": [5, 7, 5]}
+
+
+_pl.generate_llm = _fake
+try:
+    import io
+    import contextlib
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = _main(["--llm", "--topic", "cisza", "--season", "autumn",
+                    "--seed", "9"])
+    check("llm rc=0", rc == 0)
+    check("llm pipeline called with topic/season/seed",
+          _calls == [("cisza", "autumn", 9)])
+    check("llm output is the pipeline poem",
+          buf.getvalue().strip() == "しずけさや\nこがねのしたに\nあきのかぜ")
+
+    # fallback: pipeline finds nothing -> corpus poem, still 5-7-5
+    _pl.generate_llm = lambda **kw: {"lines": None, "morae": None}
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = _main(["--llm", "--seed", "3", "--season", "winter"])
+    check("llm fallback rc=0", rc == 0)
+    ms = [morae(l) for l in buf.getvalue().strip().splitlines()]
+    check("llm fallback corpus poem is 5-7-5", ms == [5, 7, 5])
+finally:
+    _pl.generate_llm = _orig_llm
+
 print("failures:", failures)
 sys.exit(1 if failures else 0)

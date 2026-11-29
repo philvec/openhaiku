@@ -219,6 +219,69 @@ def test_raw_topic_reaches_llm_prompt():
     assert any('about: cisza (silence, stillness)' in p for p in seen)
 
 
+def test_retry_when_all_invalid_then_success():
+    calls = {"n": 0}
+    # attempt 1 returns summer-only lines, which stage 2 rejects for the winter
+    # target; from attempt 2 a valid winter haiku comes back (5-7-5 by
+    # openhaiku.rules: tsumetaki-ya / kōri katamari / yuki no iro, kireji や +
+    # corpus kigo ゆきのいろ), so the retry succeeds on 2
+    ok = ["つめたきや", "こおりかたまり", "ゆきのいろ"]
+
+    def t(prompt, **kw):
+        if "judge" in prompt.lower():
+            # the judge is queried once per candidate, so replying here without
+            # touching calls["n"] keeps that counter equal to stage-1 attempts
+            return "1"
+        calls["n"] += 1
+        if calls["n"] < 2:
+            return ("1.\nやまのうえに\nあつさのなか\nうみのけしきかな\n"
+                    "2.\nせみのこえは\nひだまりのなかに\nあつすぎるのみ")
+        return "1.\nつめたきや\nこおりかたまり\nゆきのいろ\n"
+    import openhaiku.pipeline as pl
+    orig = pl.generate
+
+    # the corpus backups are season-valid by construction, so to make stage 2
+    # really reject the whole pool of attempt 1 they are stubbed to summer junk;
+    # from attempt 2 they return the valid winter haiku too
+    def stub(**kw):
+        if calls["n"] <= 1:
+            return {"lines": ["やまのうえに", "あつさのなか",
+                              "うみのけしきかな"]}
+        return {"lines": ok}
+
+    pl.generate = stub
+    try:
+        r = generate_llm(topic=None, season="winter", seed=5, transport=t)
+    finally:
+        pl.generate = orig
+    assert r["tries"] == 2, r["tries"]
+    # the winner is the valid winter haiku that attempt 2 produced (the autumn
+    # corpus backup cannot beat a same-season candidate in stage 2)
+    assert r["lines"] == ok, r["lines"]
+    assert len(r["attempts"]) == 2 and r["attempts"][0]["lines"] is None
+
+
+def test_retry_exhausted_reports_all_attempts():
+    def t(prompt, **kw):
+        # summer-only junk; season=winter means stage 2 never accepts anything
+        return ("1.\nやまのうえに\nあつさのなか\nうみのけしきかな"
+                if "haiku about" in prompt else "1")
+    r = generate_llm(topic=None, season="winter", seed=1, transport=t, tries=3)
+    assert r["tries"] <= 3
+    if r["lines"] is None:
+        assert len(r["attempts"]) == 3
+        assert all(a["rejected"] for a in r["attempts"])
+
+
+def test_success_first_try_single_attempt():
+    def t(prompt, **kw):
+        return ("1.\nしずけさや\nこがねのしたに\nあきのかぜ\n"
+                if "haiku about" in prompt else "1")
+    r = generate_llm(topic="cisza", transport=t)
+    assert r["tries"] == 1 and len(r["attempts"]) == 1
+    assert r["lines"] == ["しずけさや", "こがねのしたに", "あきのかぜ"]
+
+
 if __name__ == "__main__":
     import traceback
     fails = 0

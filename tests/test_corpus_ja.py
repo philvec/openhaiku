@@ -10,7 +10,7 @@ from openhaiku.corpus_ja import (  # noqa: E402
 )
 from openhaiku.mora import morae  # noqa: E402
 
-TARGET = {"s5": 5, "m7": 7}
+TARGET = {"s5": 5, "s6": 6, "m7": 7}
 
 
 def test_kigo_mora_counts():

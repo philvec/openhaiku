@@ -36,6 +36,9 @@ def main(argv=None):
                     help="kigo season; auto = from today's date")
     ap.add_argument("--topic", default=None,
                     help="bias phrases toward a topic (see corpus_ja.TOPICS)")
+    ap.add_argument("--llm", action="store_true",
+                    help="use the three-stage LLM pipeline (ROADMAP #10): "
+                         "LLM candidates -> rule filter -> LLM judge")
     args = ap.parse_args(argv)
 
     if args.count < 1:
@@ -47,8 +50,18 @@ def main(argv=None):
     for i in range(args.count):
         # with a fixed seed, derive per-poem seeds so --count K is reproducible
         s = None if rng_seed is None else rng_seed + i
-        h = generate(seed=s, season=season, topic=args.topic)
-        out.append(format_haiku(h))
+        if args.llm:
+            from .pipeline import generate_llm
+            r = generate_llm(topic=args.topic, season=season, seed=s)
+            if r["lines"] is None:
+                # pipeline found nothing valid -> fall back to the corpus
+                h = generate(seed=s, season=season, topic=args.topic)
+                out.append(format_haiku(h))
+            else:
+                out.append("\n".join(r["lines"]))
+        else:
+            h = generate(seed=s, season=season, topic=args.topic)
+            out.append(format_haiku(h))
     print("\n\n".join(out))
     return 0
 
