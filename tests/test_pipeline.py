@@ -19,7 +19,7 @@ def _m(lines):
 # Guaranteed-valid poems built from corpus pieces (verified by tests below).
 # GOOD deliberately contains NO kigo from the corpus; OTHER is a spring poem.
 GOOD = ["ふるいけや", "うみのうえには", "こえだけが"]          # 5/7/5, kire line 3, no kigo
-OTHER = ["はるのかぜや", "うぐいすのこえ", "みずのおと"]     # 5/7/5, spring kigo via uguisu
+OTHER = ["やまぶきや", "うぐいすのこえ", "みずのおと"]      # 5/7/5, spring kigo via uguisu
 
 
 def test_fixtures_are_valid():
