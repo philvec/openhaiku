@@ -38,7 +38,7 @@ CASES = [
 ]
 
 # The famous Bashō haiku written in kana: furui ike / kawazu tobikomu / mizu no oto
-BASHO = "ふるいけ\nかわずとびこむ\nみずのおと"
+BASHO = "ふるいけや\nかわずとびこむ\nみずのおと"
 
 HAOKU_OK = "古池や"  # kanji ignored -> only や counts
 

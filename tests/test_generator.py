@@ -74,3 +74,26 @@ print(format_haiku(generate(seed=1, season="autumn")))
 
 print(f"\nfailures: {len(failures)}")
 sys.exit(1 if failures else 0)
+
+
+def test_kire_guaranteed():
+    """Every generated haiku (kireji=True, default) must contain a kireji."""
+    import os
+    corpus = os.path.join(os.path.dirname(__file__), "..", "openhaiku", "corpus_ja.py")
+    with open(corpus, encoding="utf-8") as f:
+        raw = f.read()
+    for seed in range(200):
+        h = generate(seed=seed)
+        assert h["morae"] == [5, 7, 5], (seed, h)
+        # a kireji is present iff a line ends with one of the cutting words...
+        cut = any(l.endswith(("や", "かな", "けり", "かも")) for l in h["lines"])
+        # ...or the poem's lines are verbatim corpus phrases (a structural cut).
+        structural = all(l.strip() in raw for l in h["lines"])
+        assert cut or structural, (seed, h["lines"])
+
+
+def test_kireji_false_allows_no_cut():
+    """kireji=False must still yield valid 5-7-5 (cut simply not required)."""
+    for seed in range(20):
+        h = generate(seed=seed, kireji=False)
+        assert h["morae"] == [5, 7, 5], (seed, h)

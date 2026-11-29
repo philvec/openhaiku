@@ -75,6 +75,11 @@ def _pick(rng, candidates, chosen_cats, target):
     return rng.choices(pool, weights=weights, k=1)[0]
 
 
+def _has_kire(lines):
+    """True if any line carries a kireji (the haiku has a cut)."""
+    return any(any(l.endswith(kj) for kj in KIREJI_MORA) for l in lines)
+
+
 def repetition_penalty(lines):
     """Fraction of repeated whole phrases (>=2 chars) across the haiku lines.
 
@@ -150,12 +155,20 @@ def generate(seed=None, season=None, kireji=True):
 
     # --- line 3: s5 exactly-5 morae (primary), or m7 as fallback -----------------
     c5 = _candidates("s5", season, used)
-    exact5 = [c for c in c5 if c[2] == 5]
     p3 = _pick(rng, c5, cats, 5)
-    if p3 is not None:
+    if p3 is not None and rng.random() < 0.5:
+        # A 5-mora phrase may still close the poem with a kireji: drop to its
+        # 3-mora stem and append かな/けり/かも (2 morae) -> still exactly 5.
+        stem = p3[0][:-2]
+        kj = rng.choice(KIREJI_AFTER3)
+        if morae(stem + kj) == 5:
+            lines.append(stem + kj)
+            line_morae.append(5)
+            p3 = (stem, p3[1], 3)
+    if p3 is not None and len(lines) == 2:
         lines.append(p3[0])
         line_morae.append(5)
-    else:
+    if p3 is None or line_morae[-1] != 5:
         # with a sentence-final kireji (かな/けり/かも, 2 morae) a 3-mora s5
         # phrase closes the poem as a 5-mora line; m7+kireji=9 is never legal
         kj3 = ([c for c in c5 if c[2] + KIREJI_MORA["かな"] == 5] if kireji else [])
@@ -171,6 +184,23 @@ def generate(seed=None, season=None, kireji=True):
             lines.append(p3[0])
             line_morae.append(7)
     used.add(p3[0])
+
+    # --- guarantee a kire (skills/iterate.md quality rule): every haiku must cut
+    if kireji and not _has_kire(lines):
+        fixed = False
+        if line_morae[0] == 5:
+            stem = lines[0][:-2]
+            if morae(stem + "や") == 5:
+                lines[0] = stem + "や"
+                fixed = True
+        if not fixed and line_morae[-1] == 5:
+            stem = lines[-1][:-2]
+            kj = rng.choice(KIREJI_AFTER3)
+            if morae(stem + kj) == 5:
+                lines[-1] = stem + kj
+                fixed = True
+        if not fixed:
+            raise RuntimeError("cannot place a kire with this corpus")
 
     return {
         "lines": lines,

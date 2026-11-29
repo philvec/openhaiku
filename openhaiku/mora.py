@@ -71,7 +71,7 @@ def line_morae(line: str) -> int:
 
 def pattern(text: str) -> list[int]:
     """Morae per line of a whole poem (blank lines skipped)."""
-    return [line_morae(l) for l in text.strip().splitlines() if l.strip()]
+    return [line_morae(l) for l in text.strip().replace("\n", "\a").split("\a") if l.strip()]
 
 
 def is_haiku(text: str) -> bool:
