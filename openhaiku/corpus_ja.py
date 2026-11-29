@@ -64,7 +64,36 @@ PHRASES = [
     ("ことしのなつは", "m7"),              # kotoshi no natsu wa — this summer (topic, 7)
     ("つきはしずかに", "m7"),            # tsuki wa shikata naku — the moon, resigned (7)
     ("あかるいよるの", "m7"),              # akarui yoru no — of a bright night (7)
+    # extra image phrases (expand --topic coverage); mora counts verified by tests
+    ("ことのおと", "s5"),                  # koto no oto — sound of a koto (5)
+    ("やまのうえに", "s5"),                # yama no ue ni — on the mountaintop (5)
+    ("うみぞしずかに", "m7"),              # umi zo shizuka ni — the sea, quietly (7)
+    ("ひかりのなかへ", "m7"),              # hikari no naka e — into the light (7)
+    ("みちのゆききは", "m7"),              # michi no yukiki wa — coming and going of the road (7)
+    ("とおみちゆきて", "m7"),              # toori michi yukite — having gone along the road (7)
 ]
+
+# --- Optional topical tags ------------------------------------------------------
+# topic -> phrases whose reading evokes it. Used by generate(topic=...) / --topic
+# to weight phrase choice toward a subject. Phrases keep their exact mora slot;
+# topics only bias selection, never change the 5-7-5 pattern.
+TOPICS = {
+    "koto":   {"ことのおと"},
+    "hikari": {"ほたるのひかり", "よるのあかりは", "つきをみあげる",
+               "ひかりのなかへ", "あかるいよるの", "ゆきのいろ"},
+    "michi":  {"ひとりのみちを", "みちのゆききは", "とおみちゆきて"},
+    "sound":  {"ことのおと", "みずのおと", "せみのこえ", "かぜのこえ",
+               "うぐいすのこえ", "こおろぎのこえ", "とびこむおとは"},
+    "quiet":  {"ゆきのしずけさ", "うみぞしずかに", "つきはしずかに",
+               "ふるいけは", "いけのみず"},
+}
+
+
+def topic_phrase_set(topic):
+    """Set of kana phrases tagged with a topic, or None for unknown/empty topic."""
+    if not topic:
+        return None
+    return TOPICS.get(topic.lower())
 
 # --- Kireji (cutting words) -----------------------------------------------------
 KIREJI = [

@@ -97,3 +97,20 @@ def test_kireji_false_allows_no_cut():
     for seed in range(20):
         h = generate(seed=seed, kireji=False)
         assert h["morae"] == [5, 7, 5], (seed, h)
+
+
+def test_topic_michi_hits_topic_phrases():
+    from openhaiku.corpus_ja import TOPICS
+    hits = 0
+    for s in range(100):
+        h = generate(seed=s, topic="michi")
+        assert h["pattern_ok"]
+        if any(p in line for p in TOPICS["michi"] for line in h["lines"]):
+            hits += 1
+    assert hits >= 90
+
+
+def test_no_topic_and_unknown_topic_deterministic():
+    a = generate(seed=7)
+    assert generate(seed=7) == a
+    assert generate(seed=7, topic="nieistnieje") == a

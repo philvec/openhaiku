@@ -19,7 +19,7 @@ CLI: ``python3 -m openhaiku --seed 42 --count 3``
 
 import random
 
-from .corpus_ja import KIREJI, phrases_for_role
+from .corpus_ja import KIREJI, phrases_for_role, topic_phrase_set
 from .mora import morae
 
 # Kireji mora cost (kana reading): や=2, かな=2, けり=2, かも=2.
@@ -46,6 +46,7 @@ CATEGORIES = {
 
 BASE_WEIGHT = 1.0
 CATEGORY_BONUS = 2.0  # per shared category with a phrase already in the haiku
+TOPIC_BONUS = 20.0    # phrase carries the requested topic (generate(topic=...))
 
 
 def _categories(phrase):
@@ -58,20 +59,23 @@ def _categories(phrase):
     return set()
 
 
-def _weight(phrase, chosen_cats):
-    return BASE_WEIGHT + CATEGORY_BONUS * len(_categories(phrase) & chosen_cats)
+def _weight(phrase, chosen_cats, topic=None):
+    w = BASE_WEIGHT + CATEGORY_BONUS * len(_categories(phrase) & chosen_cats)
+    if topic and phrase in topic:
+        w += TOPIC_BONUS
+    return w
 
 
 def _candidates(role, season, used):
     return [c for c in phrases_for_role(role, season) if c[0] not in used]
 
 
-def _pick(rng, candidates, chosen_cats, target):
+def _pick(rng, candidates, chosen_cats, target, topic=None):
     """Weighted pick among (kana, season, m) with m == target exactly."""
     pool = [c for c in candidates if c[2] == target]
     if not pool:
         return None
-    weights = [_weight(c[0], chosen_cats) for c in pool]
+    weights = [_weight(c[0], chosen_cats, topic) for c in pool]
     return rng.choices(pool, weights=weights, k=1)[0]
 
 
@@ -113,9 +117,14 @@ def quality_report(poem):
     }
 
 
-def generate(seed=None, season=None, kireji=True):
-    """Return {"lines": [3 kana strings], "morae": [...], "season", "pattern_ok"}."""
+def generate(seed=None, season=None, kireji=True, topic=None):
+    """Return {"lines": [3 kana strings], "morae": [...], "season", "pattern_ok"}.
+
+    ``topic`` (see corpus_ja.TOPICS) biases phrase choice toward a subject;
+    unknown or empty topic behaves exactly like no topic.
+    """
     rng = random.Random(seed)
+    tset = topic_phrase_set(topic)
     used = set()
     cats = set()
     lines = []
@@ -126,12 +135,12 @@ def generate(seed=None, season=None, kireji=True):
     with_kj = [c for c in cands if c[2] + KIREJI_MORA["や"] == 5] if kireji else []
     p1 = None
     if with_kj and rng.random() < 0.5:
-        w = [_weight(c[0], cats) for c in with_kj]
+        w = [_weight(c[0], cats, tset) for c in with_kj]
         p1, kj = rng.choices(with_kj, weights=w, k=1)[0], "や"
         lines.append(p1[0] + kj)
         line_morae.append(p1[2] + KIREJI_MORA[kj])
     else:
-        p1 = _pick(rng, cands, cats, 5)
+        p1 = _pick(rng, cands, cats, 5, tset)
         if p1 is None and with_kj:
             p1, kj = rng.choices(with_kj, k=1)[0], "や"
             lines.append(p1[0] + kj)
@@ -145,7 +154,7 @@ def generate(seed=None, season=None, kireji=True):
     cats |= _categories(p1[0])
 
     # --- line 2: m7 exactly ------------------------------------------------------
-    p2 = _pick(rng, _candidates("m7", season, used), cats, 7)
+    p2 = _pick(rng, _candidates("m7", season, used), cats, 7, tset)
     if p2 is None:
         raise RuntimeError("corpus exhausted for line 2 (m7)")
     used.add(p2[0])
@@ -155,7 +164,7 @@ def generate(seed=None, season=None, kireji=True):
 
     # --- line 3: s5 exactly-5 morae (primary), or m7 as fallback -----------------
     c5 = _candidates("s5", season, used)
-    p3 = _pick(rng, c5, cats, 5)
+    p3 = _pick(rng, c5, cats, 5, tset)
     if p3 is not None and rng.random() < 0.5:
         # A 5-mora phrase may still close the poem with a kireji: drop to its
         # 3-mora stem and append かな/けり/かも (2 morae) -> still exactly 5.
@@ -172,13 +181,13 @@ def generate(seed=None, season=None, kireji=True):
         # with a sentence-final kireji (かな/けり/かも, 2 morae) a 3-mora s5
         # phrase closes the poem as a 5-mora line; m7+kireji=9 is never legal
         kj3 = ([c for c in c5 if c[2] + KIREJI_MORA["かな"] == 5] if kireji else [])
-        p3 = _pick(rng, kj3, cats, 3) if kj3 else None
+        p3 = _pick(rng, kj3, cats, 3, tset) if kj3 else None
         if p3 is not None:
             kj = rng.choice(KIREJI_AFTER3)
             lines.append(p3[0] + kj)
             line_morae.append(p3[2] + KIREJI_MORA[kj])
         else:
-            p3 = _pick(rng, _candidates("m7", season, used), cats, 7)
+            p3 = _pick(rng, _candidates("m7", season, used), cats, 7, tset)
             if p3 is None:
                 raise RuntimeError("corpus exhausted for line 3")
             lines.append(p3[0])
