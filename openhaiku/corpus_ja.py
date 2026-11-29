@@ -88,12 +88,42 @@ TOPICS = {
                "ふるいけは", "いけのみず"},
 }
 
+# English synonyms -> corpus topic tag. Free-form --topic (ROADMAP #10: the
+# topic is given semantically, not as a raw tag) is normalised through this map
+# before looking up TOPICS. Kept lowercase; multi-word keys allowed.
+TOPIC_SYNONYMS = {
+    "silence": "quiet", "stillness": "quiet", "calm": "quiet", "quietly": "quiet",
+    "światło": "hikari", "light": "hikari", "lamp": "hikari", "moonlight": "hikari",
+    "droga": "michi", "road": "michi", "path": "michi", "street": "michi",
+    "dźwięk": "sound", "dzwiek": "sound", "noise": "sound", "voice": "sound",
+    "echo": "sound", "otok": "sound",
+    "harp": "koto", "lyre": "koto", "cytra": "koto",
+}
+
 
 def topic_phrase_set(topic):
-    """Set of kana phrases tagged with a topic, or None for unknown/empty topic."""
+    """Set of kana phrases tagged with a topic, or None for unknown/empty topic.
+
+    Accepts a raw TOPICS key (e.g. "hikari") or any English/Polish synonym
+    mapped through TOPIC_SYNONYMS (e.g. "moonlight" -> hikari). Unknown topics
+    return None, which simply means "no topical bias".
+    """
     if not topic:
         return None
-    return TOPICS.get(topic.lower())
+    t = topic.strip().lower()
+    if t not in TOPICS and t in TOPIC_SYNONYMS:
+        t = TOPIC_SYNONYMS[t]
+    return TOPICS.get(t)
+
+
+def resolve_topic(topic):
+    """Canonical TOPICS key for a free-form topic string, or None."""
+    if not topic:
+        return None
+    t = topic.strip().lower()
+    if t in TOPICS:
+        return t
+    return TOPIC_SYNONYMS.get(t)
 
 # --- Kireji (cutting words) -----------------------------------------------------
 KIREJI = [
