@@ -49,8 +49,7 @@ def test_kire_required():
 
 def test_kigo_required_when_season_given():
     # GOOD has no season kigo -> fails for winter, passes with no season
-    assert check_kigo(OTHER, season="winter") != []   # spring poem fails for winter
-    assert check_kigo(["ふるいけや","うみのうえには","ゆきのいろ"], season=None) == []
+    assert check_kigo(GOOD, season="winter") != []   # no winter kigo in GOOD
     assert check_kigo(GOOD, season=None) == []
     assert check_kigo(OTHER, season="spring") == []
 
