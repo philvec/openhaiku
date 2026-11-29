@@ -39,10 +39,15 @@ def main(argv=None):
     ap.add_argument("--llm", action="store_true",
                     help="use the three-stage LLM pipeline (ROADMAP #10): "
                          "LLM candidates -> rule filter -> LLM judge")
+    ap.add_argument("--no-llm", dest="no_llm", action="store_true",
+                    help="run the pipeline but pick stage 3 deterministically "
+                         "(score-based tie-break, no judge model call)")
     args = ap.parse_args(argv)
 
     if args.count < 1:
         ap.error("--count must be >= 1")
+    if args.no_llm and not args.llm:
+        ap.error("--no-llm needs --llm (it only changes the pipeline's stage 3)")
 
     season = None if args.season == "auto" else args.season
     rng_seed = args.seed
@@ -52,7 +57,8 @@ def main(argv=None):
         s = None if rng_seed is None else rng_seed + i
         if args.llm:
             from .pipeline import generate_llm
-            r = generate_llm(topic=args.topic, season=season, seed=s)
+            r = generate_llm(topic=args.topic, season=season, seed=s,
+                             judge_llm=not args.no_llm)
             if r["lines"] is None:
                 # pipeline found nothing valid -> fall back to the corpus
                 h = generate(seed=s, season=season, topic=args.topic)

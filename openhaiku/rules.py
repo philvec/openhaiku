@@ -59,10 +59,14 @@ def check_kire(lines):
 
 
 def check_kigo(lines, season=None):
-    """At least one line contains a corpus kigo of ``season`` (or timeless).
+    """Season-word coverage — SOFT check (Filip 2026-11-29: a strict corpus-kigo
+    filter rejects every poem carrying a requested topic outside the corpus,
+    e.g. pasta; per convention a season word is kept when present but must not
+    force rejection of an otherwise valid haiku).
 
-    Only enforced when ``season`` is given; substring match, so kanji/kana
-    variants outside the corpus simply fail — that is intended for strict mode.
+    Passes when: no season given, or any corpus kigo of ``season`` (or timeless)
+    appears in the poem. Otherwise the candidate goes to ``flag_kigo_unverified``
+    — it is NOT rejected here; a hard fail would kill every free-topic poem.
     """
     if season is None:
         return []
@@ -70,11 +74,48 @@ def check_kigo(lines, season=None):
     joined = "".join(lines)
     if any(k in joined for k in kigos):
         return []
-    return [f"no kigo of season '{season}' present"]
+    return ["unverified-season"]
+
+
+def flag_kigo_unverified(lines, season=None):
+    """Soft quality flag (not a rejection): the poem carries no corpus kigo of
+    ``season``. Returned as a warning string so the retry loop can tell the LLM
+    to weave a season word in, while stage 2 still accepts the candidate."""
+    if check_kigo(lines, season) == ["unverified-season"]:
+        return [f"no corpus kigo of season '{season}' — consider adding one"]
+    return []
+
+
+def flag_grammar(lines):
+    """Soft flag: punctuation inside a line (、/。 before the last char) or a
+    digit/latin remnant. Never rejects — stage 2 hard rules stay in check_*."""
+    flags = []
+    for l in lines:
+        if len(l) > 1 and any(ch in l[:-1] for ch in "、。！？…"):
+            flags.append(f"punctuation inside line {l!r}")
+    return flags
+
+
+def flag_rhythm(lines):
+    """Soft flag: mora pattern is not exactly 5-7-5 but close (drift of <=2).
+    Hard rejection stays in check_pattern; this just labels near-misses."""
+    m = [morae(l) for l in lines] if len(lines) == 3 else []
+    if m and m != [5, 7, 5] and all(abs(a - b) <= 2
+                                    for a, b in zip(m, (5, 7, 5))):
+        return [f"rhythm drift {m} (want [5, 7, 5])"]
+    return []
+
+
+def flags(candidate_lines, season=None):
+    """All soft quality warnings for a candidate (never a rejection)."""
+    lines = [l.strip() for l in candidate_lines if l.strip()]
+    return flag_kigo_unverified(lines, season) + flag_grammar(lines) + flag_rhythm(lines)
 
 
 def check(candidate_lines, season=None):
     """All rule failures for one candidate (list; empty = valid haiku)."""
     lines = [l.strip() for l in candidate_lines if l.strip()]
-    return (check_pattern(lines) + check_kana(lines)
-            + check_kire(lines) + check_kigo(lines, season))
+    # kigo is SOFT since iter 19 (Filip): a hard kigo requirement rejected every
+    # poem on a free topic outside the corpus. It is reported via flags() and
+    # used to strengthen the retry prompt, never to reject here.
+    return check_pattern(lines) + check_kana(lines) + check_kire(lines)

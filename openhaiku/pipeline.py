@@ -7,7 +7,10 @@
            No LLM anywhere in this layer.
   stage 3  judge(): a second LLM call ranks the survivors and picks the best;
            any unparsable or hallucinated judge answer falls back to the first
-           valid candidate (never crashes the pipeline).
+           valid candidate (never crashes the pipeline). With ``judge_llm=False``
+           (CLI --no-llm) stage 3 is deterministic instead: ``score()`` rates
+           each survivor by fixed quality signals and ``pick_best()`` takes the
+           argmax — no model call at all.
 
 Entry point: ``generate_llm(topic=..., season=...)`` -> dict with the chosen
 poem, its lines/morae, all candidates and their rule failures.
@@ -16,9 +19,9 @@ poem, its lines/morae, all candidates and their rule failures.
 import re
 
 from . import llm
-from .corpus_ja import resolve_topic
+from .corpus_ja import KIGO, KIREJI, resolve_topic
 from .generator import generate
-from .mora import KANA_RE
+from .mora import KANA_RE, morae
 from .rules import check
 
 # English hint for the LLM prompt, per canonical corpus topic tag. The raw
@@ -52,6 +55,7 @@ CANDIDATE_TEMPLATE = """You write Japanese haiku in kana. A haiku is exactly thr
 
 Write {n} haiku about: {topic}
 {season_line}
+Requirements for EVERY haiku: exactly 5-7-5 morae per line; Japanese script only (no Latin letters, digits or parentheses); no punctuation inside a line; weave the topic itself into the imagery; keep a season word in the poem when a season is specified.
 Format: number each haiku on its own line group, nothing else, no translation, no explanations. Example:
 
 1.
@@ -66,6 +70,57 @@ JUDGE_TEMPLATE = """You are a strict haiku judge. Below are Japanese haiku candi
 
 Answer with exactly one line: the number of the best candidate, nothing else.
 """
+
+# Stage 3 tie-break when there is no LLM to judge (judge_llm=False): score each
+# rule-valid candidate by how many soft quality signals it carries. Everything
+# here is deterministic — the points are fixed per signal, computed from the
+# corpus data, never from a model.
+_PREFERRED_KIREJI = ("や", "かな")   # the classic cuts; けり/かも score lower
+
+
+def _has_kanji(text):
+    return any(0x4E00 <= ord(ch) <= 0x9FFF for ch in text)
+
+
+def score(candidate, season=None):
+    """Deterministic quality score of a rule-valid candidate (higher is better).
+
+    +2 kireji at end of line 1 or 3 (only the preferred や/かな),
+    +1 any other corpus kireji present,
+    +1 a season (or timeless) kigo in the poem when a season is set,
+    +1 more than one distinct corpus kigo,
+    +2 at least one kanji (printed-haiku look; pure-kana gets 0),
+    +1 no kana repeated anywhere in the poem.
+    """
+    lines = [l.strip() for l in candidate if l.strip()]
+    joined = "".join(lines)
+    s = 0
+    if any(lines[0].endswith(kj) or lines[-1].endswith(kj)
+           for kj in _PREFERRED_KIREJI):
+        s += 2
+    elif any(l.endswith(kj) for l in (lines[0], lines[-1])
+             for kj, _d in KIREJI):
+        s += 1
+    if season is not None:
+        if any(k in joined for k, se, _r in KIGO if se == season or se == "all"):
+            s += 1
+    if len({k for k, _se, _r in KIGO if k in joined}) > 1:
+        s += 1
+    if _has_kanji(joined):
+        s += 2
+    if len(set(joined)) == len(joined):
+        s += 1
+    return s
+
+
+def pick_best(valid, season=None):
+    """Deterministic argmax over ``score``; first candidate wins ties."""
+    best_i, best_s = 0, None
+    for i, (c, _f) in enumerate(valid):
+        s = score(c, season=season)
+        if best_s is None or s > best_s:
+            best_i, best_s = i, s
+    return best_i
 
 
 def _season_line(season):
@@ -118,11 +173,16 @@ def split_candidates(text):
     return cands or plain
 
 
-def generate_candidates(topic, season=None, n=6, seed=None):
-    """Stage 1: LLM candidates + corpus-generator candidates (never empty)."""
+def generate_candidates(topic, season=None, n=6, seed=None, extra_prompt=""):
+    """Stage 1: LLM candidates + corpus-generator candidates (never empty).
+
+    ``extra_prompt`` is appended to the candidate template — the retry loop uses
+    it to tell the model exactly what stage 2 rejected last time."""
     prompt = CANDIDATE_TEMPLATE.format(
         n=n, topic=topic_for_prompt(topic) or "a quiet moment in nature",
         season_line=_season_line(season))
+    if extra_prompt:
+        prompt = prompt + "\n" + extra_prompt + "\n"
     raw = llm.complete(prompt, seed=seed, temperature=0.9, n_predict=600)
     cands = split_candidates(raw)
     # corpus backup: 3 deterministic-quality candidates always in the pool
@@ -162,20 +222,39 @@ def judge(valid, seed=None):
     return 0
 
 
-def _pick(topic, season, n_candidates, seed, transport):
+def _feedback(rejected):
+    """Human-readable rejection summary fed back to the LLM on a retry.
+
+    Filip 2026-11-29: the stage-1 prompt must be strengthened in the retry loop
+    with what exactly stage 2 rejected, until something passes."""
+    reasons = []
+    for _c, fails in rejected:
+        for f in fails:
+            if f not in reasons:
+                reasons.append(f)
+    return ("Your previous attempt was REJECTED by a strict rule checker. "
+            "Reasons: " + "; ".join(reasons) + ". "
+            "Fix every one of these: count morae exactly (each kana, っ and ん "
+            "count), keep the poem in Japanese script only, and place the "
+            "cutting word at the end of a line.")
+
+
+def _pick(topic, season, n_candidates, seed, transport, judge_llm=True,
+          extra_prompt=""):
     """One pipeline run; returns (result_dict, lines_or_None)."""
     old = llm.complete
     if transport is not None:
         llm.complete = transport
     try:
-        cands = generate_candidates(topic, season=season, n=n_candidates, seed=seed)
+        cands = generate_candidates(topic, season=season, n=n_candidates,
+                                    seed=seed, extra_prompt=extra_prompt)
         valid, rejected = filter_valid(cands, season=season)
         if not valid:
             return ({"lines": None, "morae": None, "chosen_from": 0,
                      "valid": [], "rejected": rejected, "topic": topic}, None)
-        idx = judge(valid, seed=seed)
+        idx = (judge(valid, seed=seed) if judge_llm
+               else pick_best(valid, season=season))
         lines, _ = valid[idx]
-        from .mora import morae
         return ({"lines": lines,
                  "morae": [morae(l) for l in lines],
                  "chosen_from": idx,
@@ -187,22 +266,28 @@ def _pick(topic, season, n_candidates, seed, transport):
 
 
 def generate_llm(topic=None, season=None, n_candidates=6, seed=None,
-                 transport=None, tries=3):
+                 transport=None, tries=3, judge_llm=True):
     """Full pipeline. ``transport`` optionally overrides llm.complete (tests).
 
     If no candidate passes stage 2, the whole stage-1 generation is retried
     with a fresh derived seed (up to ``tries`` attempts); per-attempt pools are
     in ``attempts``, the final result carries the total number of tries.
+    ``judge_llm=False`` skips the stage-3 model call and picks by the
+    deterministic ``score()`` instead (offline mode, see CLI --no-llm).
     """
     attempts = []
     result, lines = None, None
+    extra_prompt = ""
     for t in range(max(1, tries)):
         s = None if seed is None else (seed * 131 + t)
-        result, lines = _pick(topic, season, n_candidates, s, transport)
+        result, lines = _pick(topic, season, n_candidates, s, transport,
+                              judge_llm=judge_llm, extra_prompt=extra_prompt)
         attempts.append({"attempt": t + 1, "lines": lines,
                          "rejected": result["rejected"]})
         if lines is not None:
             break
+        # retry with a strengthened prompt: tell the LLM what stage 2 rejected
+        extra_prompt = _feedback(result["rejected"])
     result["tries"] = len(attempts)
     result["attempts"] = attempts
     return result
