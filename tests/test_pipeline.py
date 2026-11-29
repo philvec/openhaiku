@@ -295,3 +295,41 @@ if __name__ == "__main__":
                 print(f"FAIL {name}")
                 traceback.print_exc()
     sys.exit(1 if fails else 0)
+
+
+# --- iter 21: ROADMAP #6 semantic theme param ---
+
+def _fake_transport(text):
+    class T:
+        def complete(self, prompt):
+            return text
+    return T()
+
+
+def test_generate_llm_theme_alias_resolves_to_topic():
+    from openhaiku.pipeline import generate_llm
+
+    poem = "\n".join(["ふるいけや", "かわはながれる", "しずけさかな"])
+    r = generate_llm(theme="przemijanie", transport=_fake_transport(poem),
+                     judge_llm=False)
+    assert r["lines"] is not None, r
+    assert r.get("topic") in ("transience", "przemijanie"), r.get("topic")
+
+
+def test_generate_llm_theme_unknown_raises():
+    from openhaiku.pipeline import generate_llm
+
+    try:
+        generate_llm(theme="nieistniejacy-temat")
+    except ValueError:
+        return
+    raise AssertionError("unknown theme should raise ValueError")
+
+
+def test_generate_llm_raw_topic_wins_over_theme():
+    from openhaiku.pipeline import generate_llm
+
+    poem = "\n".join(["ふるいけや", "かわはながれる", "しずけさかな"])
+    r = generate_llm(topic="hikari", theme="miasto",
+                     transport=_fake_transport(poem), judge_llm=False)
+    assert r.get("topic") == "hikari", r.get("topic")

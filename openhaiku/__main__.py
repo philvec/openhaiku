@@ -36,6 +36,9 @@ def main(argv=None):
                     help="kigo season; auto = from today's date")
     ap.add_argument("--topic", default=None,
                     help="bias phrases toward a topic (see corpus_ja.TOPICS)")
+    ap.add_argument("--theme", default=None,
+                    help="semantic topic key or alias (cisza, miasto, dziecko, "
+                    "przemijanie, ...) resolved to a --topic; needs --llm")
     ap.add_argument("--llm", action="store_true",
                     help="use the three-stage LLM pipeline (ROADMAP #10): "
                          "LLM candidates -> rule filter -> LLM judge")
@@ -46,6 +49,17 @@ def main(argv=None):
 
     if args.count < 1:
         ap.error("--count must be >= 1")
+    topic = args.topic
+    if args.theme is not None:
+        from .corpus_ja import resolve_topic
+
+        if not args.llm:
+            ap.error("--theme needs --llm (the corpus generator takes --topic)")
+        canon = resolve_topic(args.theme)
+        if canon is None:
+            ap.error(f"unknown theme: {args.theme}")
+        topic = canon or args.theme
+
     if args.no_llm and not args.llm:
         ap.error("--no-llm needs --llm (it only changes the pipeline's stage 3)")
 
@@ -57,16 +71,16 @@ def main(argv=None):
         s = None if rng_seed is None else rng_seed + i
         if args.llm:
             from .pipeline import generate_llm
-            r = generate_llm(topic=args.topic, season=season, seed=s,
+            r = generate_llm(topic=topic, season=season, seed=s,
                              judge_llm=not args.no_llm)
             if r["lines"] is None:
                 # pipeline found nothing valid -> fall back to the corpus
-                h = generate(seed=s, season=season, topic=args.topic)
+                h = generate(seed=s, season=season, topic=topic)
                 out.append(format_haiku(h))
             else:
                 out.append("\n".join(r["lines"]))
         else:
-            h = generate(seed=s, season=season, topic=args.topic)
+            h = generate(seed=s, season=season, topic=topic)
             out.append(format_haiku(h))
     print("\n\n".join(out))
     return 0

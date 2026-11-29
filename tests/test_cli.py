@@ -101,3 +101,22 @@ finally:
 
 print("failures:", failures)
 sys.exit(1 if failures else 0)
+
+
+def test_cli_theme_unknown_errors():
+    r = subprocess.run(
+        [sys.executable, "-m", "openhaiku", "--llm", "--theme", "blablaglupe",
+         "--count", "1"],
+        capture_output=True, text=True, timeout=180,
+    )
+    assert r.returncode != 0
+    assert "unknown theme" in (r.stderr + r.stdout).lower()
+
+
+def test_cli_theme_needs_llm():
+    r = subprocess.run(
+        [sys.executable, "-m", "openhaiku", "--theme", "cisza", "--count", "1"],
+        capture_output=True, text=True, timeout=180,
+    )
+    assert r.returncode != 0
+    assert "--theme" in (r.stderr + r.stdout)

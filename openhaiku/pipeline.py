@@ -266,7 +266,7 @@ def _pick(topic, season, n_candidates, seed, transport, judge_llm=True,
 
 
 def generate_llm(topic=None, season=None, n_candidates=6, seed=None,
-                 transport=None, tries=3, judge_llm=True):
+                 transport=None, tries=3, judge_llm=True, theme=None):
     """Full pipeline. ``transport`` optionally overrides llm.complete (tests).
 
     If no candidate passes stage 2, the whole stage-1 generation is retried
@@ -274,7 +274,19 @@ def generate_llm(topic=None, season=None, n_candidates=6, seed=None,
     in ``attempts``, the final result carries the total number of tries.
     ``judge_llm=False`` skips the stage-3 model call and picks by the
     deterministic ``score()`` instead (offline mode, see CLI --no-llm).
+
+    ``theme`` (ROADMAP #6): a semantic topic key or JP/PL/EN alias, resolved
+    through corpus_ja.resolve_topic; it fills ``topic`` when no raw topic was
+    given, and an unknown theme raises ValueError. A raw ``topic`` wins.
     """
+    if theme is not None:
+        from .corpus_ja import resolve_topic
+
+        canon = resolve_topic(theme)
+        if canon is None:
+            raise ValueError(f"unknown theme: {theme!r}")
+        if topic is None:
+            topic = canon
     attempts = []
     result, lines = None, None
     extra_prompt = ""
