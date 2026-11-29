@@ -1,53 +1,142 @@
 #!/usr/bin/env python3
-"""Push main do GitHuba + weryfikacja ls-remote w jednym przebiegu.
+"""Push main + weryfikacja remote w JEDNYM przebiegu (paramiko, bez binarki ssh).
 
-Wypisuje DOKŁADNIE jeden wynik:
-  PUSH_OK <sha>            - push przeszedl i remote ma ten sam commit
-  PUSH_UPTODATE <sha>      - remote już miał ten commit (też sukces)
-  PUSH_FAIL <powód>        - cokolwiek innego; exit code != 0
-
-Nie wymaga żadnych dodatkowych wywołań po stronie agenta.
+Protokoll: polaczenie SSH do git-receive-pack na github.com. Odczytujemy caps
+serwera (pierwszy pkt-line = SHA referencyjny) -> to jest aktualny remote SHA.
+Jesli remote == local -> PUSH_UPTODATE. Wysylamy pack + update, czytamy
+report-status. Wypisuje DOKLADNIE jeden wynik:
+  PUSH_OK <sha> | PUSH_UPTODATE <sha> | PUSH_FAIL <powod>
+exit 0 tylko przy sukcesie. Zadnych dodatkowych wywolan po stronie agenta.
 """
 import os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEY = os.path.join(HERE, ".secrets", "deploy_key")
+REF = b"refs/heads/main"
 
 
 def git(*a):
     return subprocess.run(["git", *a], cwd=HERE, capture_output=True)
 
 
-local_sha = git("rev-parse", "main").stdout.decode().strip()
-if not local_sha:
-    print("PUSH_FAIL no local main")
+def rdline(chan):
+    h = b""
+    while len(h) < 4:
+        d = chan.recv(4 - len(h))
+        if not d:
+            return None
+        h += d
+    n = int(h, 16)
+    if n == 0:
+        return b""
+    b = b""
+    while len(b) < n - 4:
+        d = chan.recv(n - 4 - len(b))
+        if not d:
+            break
+        b += d
+    return b
+
+
+def fail(msg):
+    print("PUSH_FAIL", msg)
     sys.exit(1)
 
-env = dict(os.environ, GIT_SSH_COMMAND=f"ssh -i {KEY} -o StrictHostKeyChecking=no")
 
-# wlasna binarka ssh moze nie istniec (kontener) -> fallback na paramiko
-r = subprocess.run(["git", "push", "origin", "main"], cwd=HERE,
-                   capture_output=True, env=env)
-if r.returncode != 0:
-    p = subprocess.run([sys.executable, os.path.join(os.path.dirname(HERE),
-                       "push_paramiko.py")], capture_output=True, text=True)
-    if p.returncode != 0 and "already up to date" not in (p.stdout or ""):
-        print("PUSH_FAIL", (p.stdout or p.stderr or "paramiko error").strip()[-200:])
-        sys.exit(1)
+try:
+    import paramiko
+except ImportError:
+    fail("paramiko missing (uruchom: uvx --with paramiko python push_and_verify.py)")
 
-# weryfikacja: odczyt refs prosto z serwera
-r = subprocess.run(["git", "ls-remote", "origin", "refs/heads/main"],
-                   cwd=HERE, capture_output=True, env=env)
-remote = r.stdout.decode().split() or [""]
-if remote[0] == local_sha:
-    print("PUSH_OK", local_sha)
+local_sha = git("rev-parse", "main").stdout.decode().strip()
+if not local_sha:
+    fail("no local main")
+
+key = paramiko.Ed25519Key.from_private_key_file(KEY)
+c = paramiko.SSHClient()
+c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+try:
+    c.connect("github.com", 22, username="git", pkey=key,
+              look_for_keys=False, allow_agent=False)
+except Exception as e:
+    fail(f"ssh connect: {e}")
+chan = c.get_transport().open_session()
+chan.exec_command("git-receive-pack 'philvec/openhaiku.git'")
+
+# caps + lista refs serwera; pierwszy pkt-line to HEAD/first ref, szukamy main
+server_refs = {}
+first = rdline(chan)
+if not first:
+    fail("server closed at caps")
+lines = [first]
+while True:
+    ln = rdline(chan)
+    if not ln:
+        break
+    lines.append(ln)
+for ln in lines:
+    if ln.endswith(REF) or REF + b"\x00" in ln:
+        server_refs["main"] = ln[:40].decode()
+remote_sha = server_refs.get("main", "")
+
+if remote_sha == local_sha:
+    print("PUSH_UPTODATE", local_sha)
     sys.exit(0)
 
-# ls- mógł nie zadzialac bez ssh -> odczyt przez paramiko (push_paramiko
-# wypisuje "already up to date" gdy remote == local)
-if "already up to date" in (p.stdout if r.returncode != 0 else ""):
+# pakiet pelnej historii (repo male, bez --thin)
+p = subprocess.Popen(["git", "pack-objects", "--stdout", "--delta-base-offset",
+                      "--revs"], cwd=HERE, stdin=subprocess.PIPE,
+                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+pack = p.communicate((local_sha + "\n").encode())[0]
+if not pack:
+    fail("empty pack")
+
+old = remote_sha.encode() if remote_sha else b"0" * 40
+caps_ok = b"report-status" in first
+cmd = old + b" " + local_sha.encode() + b" " + REF + (b"\0report-status\n" if caps_ok else b"\n")
+chan.sendall(b"%04x" % (len(cmd) + 4) + cmd + b"0000")
+chan.sendall(pack)
+chan.sendall(b"0000")
+chan.shutdown_write()
+
+out = b""
+while True:
+    ln = rdline(chan)
+    if ln is None or ln == b"":
+        break
+    out += (ln[1:] if ln[:1] in (b"\x01", b"\x02") else ln)
+s = out.decode(errors="replace")
+c.close()
+
+if "unpack ok" not in s:
+    fail("unpack: " + s.strip()[-160:])
+if "ng " in s:
+    fail("ref update ng: " + s.strip()[-160:])
+
+# ostateczna weryfikacja: nowe polaczenie i odczyt caps (serwer mowi prawde)
+chan2 = c2 = None
+try:
+    c2 = paramiko.SSHClient()
+    c2.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    c2.connect("github.com", 22, username="git", pkey=key,
+               look_for_keys=False, allow_agent=False)
+    chan2 = c2.get_transport().open_session()
+    chan2.exec_command("git-receive-pack 'philvec/openhaiku.git'")
+    after_main = ""
+    for _ in range(64):
+        ln = rdline(chan2)
+        if not ln:
+            break
+        if REF in ln:
+            after_main = ln[:40].decode()
+            break
+except Exception as e:
+    fail(f"verify connect: {e}")
+finally:
+    if c2:
+        c2.close()
+
+if after_main == local_sha:
     print("PUSH_OK", local_sha)
     sys.exit(0)
-
-print("PUSH_FAIL ls-remote mismatch:", remote[0][:12], "!=", local_sha[:12])
-sys.exit(1)
+fail(f"push unpacked ok but remote={after_main[:12]} != local={local_sha[:12]}")
