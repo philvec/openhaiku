@@ -21,6 +21,18 @@ def test_synonyms_resolve():
     assert topic_phrase_set("światło") == TOPICS["hikari"]
 
 
+def test_extra_synonyms_resolve():
+    # Polish + extra English synonyms added in iter 15 (ROADMAP #10)
+    assert resolve_topic("cisza") == "quiet"
+    assert resolve_topic("spokój") == "quiet"
+    assert resolve_topic("blask") == "hikari"
+    assert resolve_topic("księżyc") == "hikari"
+    assert resolve_topic("szlak") == "michi"
+    assert resolve_topic("trail") == "michi"
+    assert resolve_topic("głos") == "sound"
+    assert topic_phrase_set("spokoj") == TOPICS["quiet"]
+
+
 def test_unknown_topic_is_none():
     assert resolve_topic("existential dread") is None
     assert topic_phrase_set("existential dread") is None

@@ -93,10 +93,13 @@ TOPICS = {
 # before looking up TOPICS. Kept lowercase; multi-word keys allowed.
 TOPIC_SYNONYMS = {
     "silence": "quiet", "stillness": "quiet", "calm": "quiet", "quietly": "quiet",
+    "cisza": "quiet", "spokój": "quiet", "spokoj": "quiet",
     "światło": "hikari", "light": "hikari", "lamp": "hikari", "moonlight": "hikari",
+    "blask": "hikari", "księżyc": "hikari", "ksiezyc": "hikari", "sunlight": "hikari",
     "droga": "michi", "road": "michi", "path": "michi", "street": "michi",
+    "szlak": "michi", "trail": "michi", "avenue": "michi",
     "dźwięk": "sound", "dzwiek": "sound", "noise": "sound", "voice": "sound",
-    "echo": "sound", "otok": "sound",
+    "echo": "sound", "otok": "sound", "głos": "sound", "glos": "sound",
     "harp": "koto", "lyre": "koto", "cytra": "koto",
 }
 
