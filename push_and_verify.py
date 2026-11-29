@@ -46,7 +46,11 @@ def fail(msg):
 try:
     import paramiko
 except ImportError:
-    fail("paramiko missing (uruchom: uvx --with paramiko python push_and_verify.py)")
+    # sam sie przerzuc na uvx z paramiko, jeden przebieg
+    if os.environ.get("_PAV_BOOTSTRAP") != "1":
+        os.environ["_PAV_BOOTSTRAP"] = "1"
+        os.execvp("uvx", ["uvx", "--with", "paramiko", "python", *sys.argv])
+    fail("paramiko missing and uvx bootstrap failed")
 
 local_sha = git("rev-parse", "main").stdout.decode().strip()
 if not local_sha:
